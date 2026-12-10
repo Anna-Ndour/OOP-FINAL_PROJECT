@@ -41,7 +41,7 @@ npx --yes tsx src/demo.ts
 - `src/storage/` — generic `Repository<T>` interface and in-memory implementation
 - `src/ui/` — teacher grading screen
 - `src/app.ts` — creates repositories, sample data and the service
-- `docs/` — use-case, class, sequence, architecture and OOP documentation for this member
+- `docs/` — sequence diagram source and integration notes for this member
 
 ## Data and integration
 
