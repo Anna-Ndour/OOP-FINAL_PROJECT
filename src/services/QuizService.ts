@@ -110,6 +110,55 @@ export class QuizService {
     return { ok: true, quiz };
   }
 
+  addQuestionToQuiz(quizId: string, input: QuestionInput): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) {
+      return { ok: false, reason: "Quiz not found" };
+    }
+    const question = this.createQuestion(input);
+    const validationError = question.validate();
+    if (validationError !== null) {
+      return { ok: false, reason: validationError };
+    }
+    quiz.addQuestion(question);
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  editQuiz(
+    quizId: string,
+    title: string,
+    timeLimit: number,
+    passingScore: number
+  ): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) {
+      return { ok: false, reason: "Quiz not found" };
+    }
+    const updateError = quiz.updateDetails(title, timeLimit, passingScore);
+    if (updateError !== null) {
+      return { ok: false, reason: updateError };
+    }
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  removeQuestionFromQuiz(
+    quizId: string,
+    questionId: string
+  ): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) {
+      return { ok: false, reason: "Quiz not found" };
+    }
+    const removeError = quiz.removeQuestion(questionId);
+    if (removeError !== null) {
+      return { ok: false, reason: removeError };
+    }
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
   getAllQuizzes(): Quiz[] {
     return this.quizzes.findAll();
   }

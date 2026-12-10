@@ -69,6 +69,39 @@ export class Quiz {
     this.questions.push(question);
   }
 
+  updateDetails(title: string, timeLimit: number, passingScore: number): string | null {
+    if (title.trim().length === 0) {
+      return "Quiz title cannot be empty";
+    }
+    if (timeLimit < 0) {
+      return "Time limit cannot be negative";
+    }
+    if (passingScore < 0 || passingScore > this.getTotalPoints()) {
+      return "Passing score must be between 0 and total points";
+    }
+    this.title = title;
+    this.timeLimit = timeLimit;
+    this.passingScore = passingScore;
+    return null;
+  }
+
+  removeQuestion(questionId: string): string | null {
+    const index = this.questions.findIndex((q) => q.getId() === questionId);
+    if (index === -1) {
+      return "Question not found";
+    }
+    if (this.questions.length <= 1) {
+      return "A quiz must have at least 1 question";
+    }
+    const remainingPoints =
+      this.getTotalPoints() - this.questions[index].getPoints();
+    if (this.passingScore > remainingPoints) {
+      return "Cannot remove question: passing score exceeds remaining total points";
+    }
+    this.questions.splice(index, 1);
+    return null;
+  }
+
   getTotalPoints(): number {
     return this.questions.reduce((sum, q) => sum + q.getPoints(), 0);
   }
