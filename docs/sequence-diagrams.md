@@ -150,7 +150,7 @@ sequenceDiagram
             Q-->>GS: maximumPoints
             GS->>R: recordGrade(points, maximumPoints)
         else Objective response or no mark supplied
-            Note over GS,R: Objective grades were saved after submission; no duplicate grading here.
+            Note over GS,R: Objective grades were saved after submission no duplicate grading here.
         end
     end
     GS->>AR: save(attempt)
