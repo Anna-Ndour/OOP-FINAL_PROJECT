@@ -86,7 +86,6 @@ sequenceDiagram
     UI->>S: submitQuiz(attempt, answers, today)
     S->>A: submit(today)
     break Deadline passed
-        Note over S: Records zero via saveZeroGrade callback
         S-->>UI: refused, totalScore = 0
         UI-->>Student: reason + "Score = 0."
     end
@@ -97,7 +96,6 @@ sequenceDiagram
         S->>R: applyGrade(AnswerGrade)
     end
     S->>A: calculateTotalScore()
-    Note over S: Saves attempt via saveAttempt callback
     S-->>UI: ok, totalScore
     UI-->>Student: "Answers submitted. Result available after the deadline."
 ```
