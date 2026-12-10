@@ -40,15 +40,9 @@ actor Teacher
 systemBoundary "Quiz Platform: Quiz Management"
   Create("Create quiz")
   AddQ("Add question")
-  Edit("Edit quiz")
-  RemoveQ("Remove question")
-  Publish("Publish quiz")
 end
 Teacher --- Create
 Teacher --- AddQ
-Teacher --- Edit
-Teacher --- RemoveQ
-Teacher --- Publish
 ```
 
 ## Member 2 — Examination
