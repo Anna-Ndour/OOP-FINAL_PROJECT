@@ -19,12 +19,13 @@ export class StudentQuizService {
   public constructor(
     quizzes: Repository<Quiz>,
     saveAttempt: (attempt: QuizAttempt) => void,
-    saveZeroGrade: (studentId: string, quizId: string, grade: number) => void
+    saveZeroGrade: (studentId: string, quizId: string, grade: number) => void,
+    initialAttemptNumber = 1
   ) {
     this.quizzes = quizzes;
     this.saveAttempt = saveAttempt;
     this.saveZeroGrade = saveZeroGrade;
-    this.nextAttemptNumber = 1;
+    this.nextAttemptNumber = initialAttemptNumber;
   }
 
   public getAvailableQuizzes(): Quiz[] {

@@ -81,20 +81,36 @@ export class StudentScreen {
     this.answers.clear();
     const area = root.querySelector<HTMLElement>("#student-questions")!;
     area.innerHTML = this.currentQuestions
-      .map((question, index) => `
-        <div class="question-block">
-          <p>${index + 1}. ${question.getPrompt()} <span class="hint">(${question.getPoints()} pts)</span></p>
-          <input type="text" data-question-id="${question.getId()}" placeholder="Your answer" />
-        </div>`)
+      .map((question, index) => {
+        const options = question.getOptions();
+        const inputHtml =
+          options.length > 0
+            ? `<div class="option-list">${options
+                .map(
+                  (option) => `
+                  <label class="option-item">
+                    <input type="radio" name="q-${question.getId()}" data-question-id="${question.getId()}" value="${option.value}" />
+                    <span>${option.label}</span>
+                  </label>`
+                )
+                .join("")}</div>`
+            : `<input type="text" data-question-id="${question.getId()}" placeholder="Your answer" />`;
+        return `
+          <div class="question-block">
+            <p><strong>${index + 1}. ${question.getPrompt()}</strong> <span class="hint">(${question.getPoints()} pts)</span></p>
+            ${inputHtml}
+          </div>`;
+      })
       .join("");
     area.querySelectorAll<HTMLInputElement>("[data-question-id]").forEach((input) => {
-      input.addEventListener("input", () => {
+      const eventName = input.type === "radio" ? "change" : "input";
+      input.addEventListener(eventName, () => {
         const id = input.dataset.questionId;
         if (id !== undefined) this.answers.set(id, input.value);
       });
     });
     root.querySelector<HTMLButtonElement>("#student-submit")!.hidden = false;
-    message.textContent = `Quiz "${quiz.getTitle()}" started.`;
+    message.textContent = `Quiz "${quiz.getTitle()}" started. Deadline: ${this.currentAttempt.getDeadline().toLocaleTimeString()}.`;
   }
 
   private submit(root: HTMLElement, message: HTMLElement, button: HTMLButtonElement): void {

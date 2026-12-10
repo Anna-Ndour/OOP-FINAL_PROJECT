@@ -10,6 +10,11 @@ classDiagram
         <<interface>>
         +getId() string
     }
+    class QuestionOption {
+        <<interface>>
+        +value: string
+        +label: string
+    }
     class AnswerGrade {
         <<interface>>
         +graded: boolean
@@ -24,34 +29,45 @@ classDiagram
         +getId() string
         +getPrompt() string
         +getPoints() number
+        +getOptions() QuestionOption[]
         +validate()* string | null
         +isManuallyGraded()* boolean
         +grade(answer: string, manualPoints?: number)* AnswerGrade
+        +toRecord()* SerializedQuestion
     }
     class MCQQuestion {
         -choices: string[]
         -correctChoiceIndex: number
         +getChoices() string[]
+        +getCorrectChoiceIndex() number
+        +getOptions() QuestionOption[]
         +validate() string | null
         +isManuallyGraded() boolean
         +grade(answer: string) AnswerGrade
+        +toRecord() SerializedQuestion
     }
     class TrueFalseQuestion {
         -correctAnswer: boolean | null
+        +getCorrectAnswer() boolean | null
+        +getOptions() QuestionOption[]
         +validate() string | null
         +isManuallyGraded() boolean
         +grade(answer: string) AnswerGrade
+        +toRecord() SerializedQuestion
     }
     class ShortAnswerQuestion {
         -expectedAnswer: string
+        +getExpectedAnswer() string
         +validate() string | null
         +isManuallyGraded() boolean
         +grade(answer: string) AnswerGrade
+        +toRecord() SerializedQuestion
     }
     class WrittenQuestion {
         +validate() string | null
         +isManuallyGraded() boolean
         +grade(answer: string, manualPoints?: number) AnswerGrade
+        +toRecord() SerializedQuestion
     }
 
     class User {
@@ -85,6 +101,7 @@ classDiagram
         +isGraded() boolean
         +applyGrade(grade: AnswerGrade) void
         +recordGrade(points: number, maximumPoints: number) void
+        +toRecord() SerializedResponse
     }
     class TextResponse
     class WrittenResponse {
@@ -104,12 +121,15 @@ classDiagram
         +getTitle() string
         +getTimeLimit() number
         +getPassingScore() number
-        +getQuestion(id: string) Question | undefined
-        +getQuestions() Question[]
-        +getTotalPoints() number
         +setTimer(timeLimit: number) void
         +addQuestion(question: Question) void
+        +updateDetails(title: string, timeLimit: number, passingScore: number) string | null
+        +removeQuestion(questionId: string) string | null
+        +getQuestions() Question[]
+        +getQuestion(id: string) Question | undefined
+        +getTotalPoints() number
         +publish() void
+        +unpublish() void
         +isPublished() boolean
         +getDeadline(start: Date) Date
         +validateReady() string | null
@@ -135,10 +155,10 @@ classDiagram
         +getGradingStatus() GradingStatus
     }
     class GradeResult {
-        -attemptId: string
-        -totalScore: number
-        -gradingStatus: GradingStatus
-        -message: string
+        +attemptId: string
+        +totalScore: number
+        +gradingStatus: GradingStatus
+        +message: string
     }
 
     class Repository~T~ {
@@ -155,12 +175,24 @@ classDiagram
         +findAll() T[]
         +delete(id: string) void
     }
+    class LocalStorageRepository~T~ {
+        -storageKey: string
+        -entities: Map~string, T~
+        +save(entity: T) void
+        +findById(id: string) T | undefined
+        +findAll() T[]
+        +delete(id: string) void
+    }
 
     class QuizService {
         <<service>>
         -quizzes: Repository~Quiz~
         +createQuestion(input: QuestionInput) Question
         +createQuiz(teacherId, title, timeLimit, passingScore, inputs) CreateQuizResult
+        +addQuestionToQuiz(quizId: string, input: QuestionInput) CreateQuizResult
+        +editQuiz(quizId: string, title: string, timeLimit: number, passingScore: number) CreateQuizResult
+        +removeQuestionFromQuiz(quizId: string, questionId: string) CreateQuizResult
+        +publishQuiz(quizId: string) CreateQuizResult
         +getAllQuizzes() Quiz[]
     }
     class AuthService {
@@ -203,6 +235,7 @@ classDiagram
     StudentResponse <|-- TextResponse
     StudentResponse <|-- WrittenResponse
     Repository <|.. InMemoryRepository
+    Repository <|.. LocalStorageRepository
     Quiz "1" *-- "1..*" Question : questions
     QuizAttempt "1" *-- "0..*" StudentResponse : responses
     QuizAttempt "0..*" --> "1" Quiz : quizId
@@ -211,20 +244,22 @@ classDiagram
     StudentQuizService "1" --> "1" Repository : quizzes
     GradingService "1" --> "2" Repository : quizzes, attempts
     GradingService ..> GradeResult : creates
-    Question ..> StudentResponse : grades
+    Question ..> AnswerGrade : returns
+    Question ..> QuestionOption : returns
 ```
 
 ## Each relationship, and why
 
 | Relationship | UML | Why |
 |---|---|---|
-| Question kinds → `Question` | Generalization | Each kind **is a** question; the parent owns id/prompt/points and forces `grade`, `validate`, `isManuallyGraded` |
+| Question kinds → `Question` | Generalization | Each kind **is a** question; the parent owns id/prompt/points and forces `grade`, `validate`, `isManuallyGraded`, and `toRecord` |
 | `Student`, `Teacher` → `User` | Generalization | Real roles; the parent holds identity and password checking |
 | Response kinds → `StudentResponse` | Generalization | Both **are** responses; the parent owns the “graded once” rule |
-| `InMemoryRepository` → `Repository` | Realization | Services depend on the interface, not on storage |
+| `InMemoryRepository`, `LocalStorageRepository` → `Repository` | Realization | Services depend on the `Repository<T>` interface, so storage can be in memory or persisted in `localStorage` |
+| `Question`, `User`, `Quiz`, `QuizAttempt`, `StudentResponse` → `Identifiable` | Realization | Every entity stored in a `Repository<T>` guarantees `getId()` |
 | `Quiz` — `Question`, `1` to `1..*` | Composition | A quiz is made of its questions and refuses to exist empty |
 | `QuizAttempt` — `StudentResponse`, `1` to `0..*` | Composition | Responses belong to this attempt |
 | `QuizAttempt` → `Quiz`, `0..*` to `1` | Association | Many attempts refer to one quiz |
 | Services → `Repository`, `1` to `1` or `2` | Association | Each service holds the repositories it needs |
-| `GradingService` ⇢ `GradeResult` | Dependency | It creates results but keeps no field of that type |
-| `Question` ⇢ `StudentResponse` | Dependency | A question receives a response as a parameter of `grade` |
+| `GradingService` ⇢ `GradeResult` | Dependency | It creates results via `toResult` and keeps no field of that type |
+| `Question` ⇢ `AnswerGrade`, `QuestionOption` | Dependency | `grade` returns `AnswerGrade` and `getOptions` returns `QuestionOption[]` |

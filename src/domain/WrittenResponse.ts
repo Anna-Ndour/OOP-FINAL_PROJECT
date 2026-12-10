@@ -8,4 +8,8 @@ export class WrittenResponse extends StudentResponse {
   public getWrittenAnswer(): string {
     return this.getResponseText();
   }
+
+  protected getKind(): "text" | "written" {
+    return "written";
+  }
 }

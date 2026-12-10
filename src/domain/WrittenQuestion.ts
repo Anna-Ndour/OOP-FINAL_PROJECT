@@ -1,4 +1,4 @@
-import { Question } from "./Question";
+import { Question, type SerializedQuestion } from "./Question";
 import type { AnswerGrade } from "./AnswerGrade";
 
 export class WrittenQuestion extends Question {
@@ -22,5 +22,14 @@ export class WrittenQuestion extends Question {
       throw new Error(`Manual grade must be between 0 and ${this.getPoints()}.`);
     }
     return { graded: true, pointsEarned: manualPoints, status: "graded" };
+  }
+
+  public toRecord(): SerializedQuestion {
+    return {
+      type: "written",
+      id: this.getId(),
+      prompt: this.getPrompt(),
+      points: this.getPoints()
+    };
   }
 }

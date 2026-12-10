@@ -1,6 +1,14 @@
 import type { Identifiable } from "./Identifiable";
 import type { AnswerGrade } from "./AnswerGrade";
 
+export interface SerializedResponse {
+  readonly kind: "text" | "written";
+  readonly id: string;
+  readonly questionId: string;
+  readonly responseText: string;
+  readonly awardedPoints: number | null;
+}
+
 export abstract class StudentResponse implements Identifiable {
   private readonly id: string;
   private readonly questionId: string;
@@ -57,5 +65,19 @@ export abstract class StudentResponse implements Identifiable {
       throw new Error(`Points must be between 0 and ${maximumPoints}.`);
     }
     this.awardedPoints = points;
+  }
+
+  protected getKind(): "text" | "written" {
+    return "text";
+  }
+
+  public toRecord(): SerializedResponse {
+    return {
+      kind: this.getKind(),
+      id: this.id,
+      questionId: this.questionId,
+      responseText: this.responseText,
+      awardedPoints: this.awardedPoints
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { Question } from "./Question";
+import { Question, type QuestionOption, type SerializedQuestion } from "./Question";
 import type { AnswerGrade } from "./AnswerGrade";
 
 export class TrueFalseQuestion extends Question {
@@ -7,6 +7,17 @@ export class TrueFalseQuestion extends Question {
   public constructor(id: string, prompt: string, points: number, correctAnswer: boolean | null) {
     super(id, prompt, points);
     this.correctAnswer = correctAnswer;
+  }
+
+  public getCorrectAnswer(): boolean | null {
+    return this.correctAnswer;
+  }
+
+  public getOptions(): QuestionOption[] {
+    return [
+      { value: "true", label: "True" },
+      { value: "false", label: "False" }
+    ];
   }
 
   public validate(): string | null {
@@ -27,5 +38,15 @@ export class TrueFalseQuestion extends Question {
     }
     const correct = (normalized === "true") === this.correctAnswer;
     return { graded: true, pointsEarned: correct ? this.getPoints() : 0, status: "graded" };
+  }
+
+  public toRecord(): SerializedQuestion {
+    return {
+      type: "true_false",
+      id: this.getId(),
+      prompt: this.getPrompt(),
+      points: this.getPoints(),
+      correctAnswer: this.correctAnswer
+    };
   }
 }

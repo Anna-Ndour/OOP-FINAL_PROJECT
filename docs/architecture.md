@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TB
     subgraph UI["ui/"]
-        S1["CreateQuizScreen · StudentScreen<br/>GradingScreen · ResultScreen · AppShell"]
+        S1["CreateQuizScreen · ManageQuizScreen · StudentScreen<br/>GradingScreen · ResultScreen · AppShell"]
     end
     subgraph SV["services/"]
         S2["QuizService · AuthService<br/>StudentQuizService · GradingService"]
@@ -14,7 +14,7 @@ flowchart TB
         S3["Question kinds · Quiz · User kinds<br/>StudentResponse kinds · QuizAttempt · GradeResult"]
     end
     subgraph ST["storage/"]
-        S4["Repository interface · InMemoryRepository"]
+        S4["Repository interface<br/>InMemoryRepository · LocalStorageRepository"]
     end
     UI -->|calls| SV
     SV -->|uses| DOM
@@ -34,10 +34,10 @@ Each layer uses only the layers below it. `domain/` imports nothing from `ui/` o
 
 The teacher enters `8` for the written question and clicks **Save written grades** in `GradingScreen`:
 
-1. The screen reads the mark and calls `gradingService.gradeQuizAttempt("teacher-001", attemptId, grades)`. It checks nothing.
-2. `GradingService` finds the attempt and quiz through the repositories, and refuses if `quiz.getTeacherId()` is not `teacher-001`.
+1. The screen reads the mark and calls `gradingService.gradeQuizAttempt(teacherId, attemptId, grades)`. It checks nothing.
+2. `GradingService` finds the attempt and quiz through the repositories, and refuses if `quiz.getTeacherId()` is not `teacherId`.
 3. For each pending written response, `question.grade(response.getResponse(), 8)` validates the mark, and `response.recordGrade(...)` enforces “graded once, within maximum”.
-4. The service calls `attemptRepository.save(attempt)` **before** building the result, then asks `getId()`, `calculateTotalScore()` and `getGradingStatus()` and creates `GradeResult`.
+4. The service calls `attemptRepository.save(attempt)` **before** building the result, then `toResult(...)` asks `getId()`, `calculateTotalScore()` and `getGradingStatus()` and creates `GradeResult`.
 5. The screen shows the status and total score, or the refusal message.
 
-The same wiring would work with a `localStorage` repository: only `app.ts` would change.
+`users` uses `InMemoryRepository<User>`, while `quizzes` and `attempts` use `LocalStorageRepository<T>` so quizzes, submissions and grades survive page refreshes.

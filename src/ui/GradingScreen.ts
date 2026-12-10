@@ -14,9 +14,12 @@ export class GradingScreen {
       <section class="card">
         <p class="eyebrow">TEACHER · GRADING</p>
         <h2>Grade a quiz attempt</h2>
-        <label>Attempt<select id="attempt-select">${attempts
-          .map((attempt) => `<option value="${attempt.getId()}">${attempt.getId()} · ${attempt.getStudentId()}</option>`)
-          .join("")}</select></label>
+        <div class="row">
+          <label>Teacher ID<input id="grading-teacher" value="teacher-001" /></label>
+          <label>Attempt<select id="attempt-select">${attempts
+            .map((attempt) => `<option value="${attempt.getId()}">${attempt.getId()} · ${attempt.getStudentId()} (${attempt.getGradingStatus()})</option>`)
+            .join("")}</select></label>
+        </div>
         <div class="actions">
           <button type="button" id="auto-grade" class="secondary">Auto-grade objective answers</button>
           <button type="button" id="save-grades">Save written grades</button>
@@ -25,6 +28,7 @@ export class GradingScreen {
         <p id="grading-message" class="message" aria-live="polite"></p>
       </section>
     `;
+    const teacherInput = root.querySelector<HTMLInputElement>("#grading-teacher")!;
     const select = root.querySelector<HTMLSelectElement>("#attempt-select")!;
     const responses = root.querySelector<HTMLElement>("#responses")!;
     const message = root.querySelector<HTMLElement>("#grading-message")!;
@@ -73,7 +77,7 @@ export class GradingScreen {
         responses.querySelectorAll<HTMLInputElement>("[data-question-id]").forEach((input) => {
           if (!input.disabled) grades[input.dataset.questionId ?? ""] = Number(input.value);
         });
-        const result = this.services.grading.gradeQuizAttempt("teacher-001", id, grades);
+        const result = this.services.grading.gradeQuizAttempt(teacherInput.value.trim(), id, grades);
         message.textContent = `Status: ${result.gradingStatus}. Total: ${result.totalScore} points.`;
       });
     });

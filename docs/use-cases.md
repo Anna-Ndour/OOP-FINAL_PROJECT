@@ -6,10 +6,13 @@ Three areas, one per member, at least two use cases each. The actors are **Teach
 
 ![Quiz management use-case diagram](assets/uc-quiz-management.png)
 
-| Use case | Sequence diagram |
-|---|---|
-| Create quiz | `sq-create-quiz.png` (asset) and the diagram in `sequence-diagrams.md` |
-| Add question | described below |
+| Use case | Where in the UI | Sequence diagram |
+|---|---|---|
+| Create quiz | `CreateQuizScreen` | `docs/sequence-diagrams.md` (Section 1) |
+| Add question | `CreateQuizScreen` and `ManageQuizScreen` | — |
+| Edit quiz | `ManageQuizScreen` | — |
+| Remove question | `ManageQuizScreen` | — |
+| Publish quiz | `CreateQuizScreen` and `ManageQuizScreen` | — |
 
 **Create quiz**
 
@@ -21,16 +24,6 @@ Three areas, one per member, at least two use cases each. The actors are **Teach
 | **Extensions** | **2a.** A question is invalid (empty prompt, points ≤ 0, MCQ with < 2 choices or no valid correct answer): a message is shown. **3a.** No question or passing score above total: a message is shown |
 | **Postconditions** | The quiz is stored, published and available to students |
 
-**Add question**
-
-| | |
-|---|---|
-| **Primary actor** | Teacher |
-| **Preconditions** | The quiz form is open |
-| **Main success scenario** | 1. The teacher chooses a kind, types a prompt and points. 2. The system validates that kind's data and adds the question to the quiz |
-| **Extensions** | **2a.** Validation fails: the reason is shown and nothing is added |
-| **Postconditions** | The question is part of the quiz being created |
-
 Source of the `usecase-beta` diagram:
 
 ```text
@@ -40,19 +33,25 @@ actor Teacher
 systemBoundary "Quiz Platform: Quiz Management"
   Create("Create quiz")
   AddQ("Add question")
+  Edit("Edit quiz")
+  RemoveQ("Remove question")
+  Publish("Publish quiz")
 end
 Teacher --- Create
 Teacher --- AddQ
+Teacher --- Edit
+Teacher --- RemoveQ
+Teacher --- Publish
 ```
 
 ## Member 2 — Examination
 
 ![Examination use-case diagram](assets/quiz-assessment.png)
 
-| Use case | Sequence diagram |
-|---|---|
-| Take a quiz | yes, in `sequence-diagrams.md` |
-| Submit answers | described below |
+| Use case | Where in the UI | Sequence diagram |
+|---|---|---|
+| Take a quiz | `StudentScreen` | `docs/sequence-diagrams.md` (Section 2) |
+| Submit Answers | `StudentScreen` | — |
 
 **Take a quiz**
 
@@ -88,23 +87,12 @@ Student --- Add2
 
 ## Member 3 — Grading & results
 
-```text
-usecase-beta
-direction LR
-actor Teacher
-actor Student
-systemBoundary "Quiz Platform: Grading & Results"
-  Grade("Grade quiz attempt")
-  View("View result")
-end
-Teacher --- Grade
-Student --- View
-```
+![Grading and results use-case diagram](assets/uc-grading-results.png)
 
-| Use case | Sequence diagram |
-|---|---|
-| Grade quiz attempt | yes, in `sequence-diagrams.md` |
-| View result | described below |
+| Use case | Where in the UI | Sequence diagram |
+|---|---|---|
+| Grade quiz attempt | `GradingScreen` | `docs/sequence-diagrams.md` (Section 3) |
+| View result | `ResultScreen` | — |
 
 **Grade quiz attempt**
 
@@ -122,6 +110,19 @@ Student --- View
 |---|---|
 | **Primary actor** | Student |
 | **Preconditions** | The student has a submitted attempt and the deadline has passed |
-| **Main success scenario** | 1. The student enters the attempt id. 2. The system checks ownership and the deadline. 3. The system shows the score and status |
+| **Main success scenario** | 1. The student selects an attempt. 2. The system checks ownership and the deadline. 3. The system shows the score and status |
 | **Extensions** | **2a.** Attempt missing, not owned, or deadline not passed: a message is shown |
 | **Postconditions** | Nothing changes in the system |
+
+```text
+usecase-beta
+direction LR
+actor Teacher
+actor Student
+systemBoundary "Quiz Platform: Grading & Results"
+  Grade("Grade quiz attempt")
+  View("View result")
+end
+Teacher --- Grade
+Student --- View
+```

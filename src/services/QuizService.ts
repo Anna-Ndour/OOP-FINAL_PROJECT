@@ -21,8 +21,10 @@ export class QuizService {
 
   public constructor(quizzes: Repository<Quiz>) {
     this.quizzes = quizzes;
-    this.nextQuizNumber = 1;
-    this.nextQuestionNumber = 1;
+    this.nextQuizNumber = maxNumericSuffix(quizzes.findAll().map((quiz) => quiz.getId())) + 1;
+    this.nextQuestionNumber = maxNumericSuffix(
+      quizzes.findAll().flatMap((quiz) => quiz.getQuestions().map((question) => question.getId()))
+    ) + 1;
   }
 
   public createQuestion(input: QuestionInput): Question {
@@ -60,7 +62,55 @@ export class QuizService {
     return { ok: true, quiz };
   }
 
+  public addQuestionToQuiz(quizId: string, input: QuestionInput): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
+    const question = this.createQuestion(input);
+    const error = question.validate();
+    if (error !== null) return { ok: false, reason: error };
+    quiz.addQuestion(question);
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  public editQuiz(quizId: string, title: string, timeLimit: number, passingScore: number): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
+    const error = quiz.updateDetails(title, timeLimit, passingScore);
+    if (error !== null) return { ok: false, reason: error };
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  public removeQuestionFromQuiz(quizId: string, questionId: string): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
+    const error = quiz.removeQuestion(questionId);
+    if (error !== null) return { ok: false, reason: error };
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  public publishQuiz(quizId: string): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
+    const readyError = quiz.validateReady();
+    if (readyError !== null) return { ok: false, reason: readyError };
+    quiz.publish();
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
   public getAllQuizzes(): Quiz[] {
     return this.quizzes.findAll();
   }
+}
+
+function maxNumericSuffix(ids: string[]): number {
+  let max = 0;
+  for (const id of ids) {
+    const match = /(\d+)$/.exec(id);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return max;
 }

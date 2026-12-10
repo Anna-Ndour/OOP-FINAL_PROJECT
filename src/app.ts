@@ -1,8 +1,17 @@
 import { InMemoryRepository } from "./storage/InMemoryRepository";
+import { LocalStorageRepository } from "./storage/LocalStorageRepository";
 import type { Repository } from "./storage/Repository";
 import type { User } from "./domain/User";
-import type { Quiz } from "./domain/Quiz";
+import { Quiz } from "./domain/Quiz";
+import type { Question, SerializedQuestion } from "./domain/Question";
+import { MCQQuestion } from "./domain/MCQQuestion";
+import { TrueFalseQuestion } from "./domain/TrueFalseQuestion";
+import { ShortAnswerQuestion } from "./domain/ShortAnswerQuestion";
+import { WrittenQuestion } from "./domain/WrittenQuestion";
 import { QuizAttempt } from "./domain/QuizAttempt";
+import type { SerializedResponse, StudentResponse } from "./domain/StudentResponse";
+import { TextResponse } from "./domain/TextResponse";
+import { WrittenResponse } from "./domain/WrittenResponse";
 import { Student } from "./domain/Student";
 import { Teacher } from "./domain/Teacher";
 import { QuizService } from "./services/QuizService";
@@ -10,6 +19,103 @@ import { AuthService } from "./services/AuthService";
 import { StudentQuizService } from "./services/StudentQuizService";
 import { GradingService } from "./services/GradingService";
 import { AppShell } from "./ui/AppShell";
+
+interface StoredQuiz {
+  id: string;
+  teacherId: string;
+  title: string;
+  timeLimit: number;
+  passingScore: number;
+  published: boolean;
+  questions: SerializedQuestion[];
+}
+
+interface StoredAttempt {
+  id: string;
+  studentId: string;
+  quizId: string;
+  deadline: string;
+  submitDate: string | null;
+  responses: SerializedResponse[];
+}
+
+function serializeQuiz(quiz: Quiz): StoredQuiz {
+  return {
+    id: quiz.getId(),
+    teacherId: quiz.getTeacherId(),
+    title: quiz.getTitle(),
+    timeLimit: quiz.getTimeLimit(),
+    passingScore: quiz.getPassingScore(),
+    published: quiz.isPublished(),
+    questions: quiz.getQuestions().map((question) => question.toRecord())
+  };
+}
+
+function deserializeQuestion(raw: SerializedQuestion): Question {
+  switch (raw.type) {
+    case "mcq":
+      return new MCQQuestion(raw.id, raw.prompt, raw.points, raw.choices, raw.correctChoiceIndex);
+    case "true_false":
+      return new TrueFalseQuestion(raw.id, raw.prompt, raw.points, raw.correctAnswer);
+    case "short_answer":
+      return new ShortAnswerQuestion(raw.id, raw.prompt, raw.points, raw.expectedAnswer);
+    case "written":
+      return new WrittenQuestion(raw.id, raw.prompt, raw.points);
+  }
+}
+
+function deserializeQuiz(raw: unknown): Quiz {
+  const data = raw as StoredQuiz;
+  const quiz = new Quiz(data.id, data.teacherId, data.title, data.timeLimit, data.passingScore);
+  for (const question of data.questions) quiz.addQuestion(deserializeQuestion(question));
+  if (data.published) quiz.publish();
+  return quiz;
+}
+
+function serializeAttempt(attempt: QuizAttempt): StoredAttempt {
+  return {
+    id: attempt.getId(),
+    studentId: attempt.getStudentId(),
+    quizId: attempt.getQuizId(),
+    deadline: attempt.getDeadline().toISOString(),
+    submitDate: attempt.getSubmitDate()?.toISOString() ?? null,
+    responses: attempt.getResponses().map((response) => response.toRecord())
+  };
+}
+
+function deserializeResponse(raw: SerializedResponse): StudentResponse {
+  const response =
+    raw.kind === "written"
+      ? new WrittenResponse(raw.id, raw.questionId, raw.responseText)
+      : new TextResponse(raw.id, raw.questionId, raw.responseText);
+  if (raw.awardedPoints !== null) {
+    response.applyGrade({ graded: true, pointsEarned: raw.awardedPoints, status: "graded" });
+  }
+  return response;
+}
+
+function deserializeAttempt(raw: unknown): QuizAttempt {
+  const data = raw as StoredAttempt;
+  const responses = data.responses.map(deserializeResponse);
+  const attempt = new QuizAttempt(
+    data.id,
+    data.studentId,
+    data.quizId,
+    new Date(data.deadline),
+    responses
+  );
+  if (data.submitDate !== null) attempt.submit(new Date(data.submitDate));
+  return attempt;
+}
+
+function nextAttemptNumber(attempts: QuizAttempt[]): number {
+  let max = 0;
+  for (const attempt of attempts) {
+    const match = /(\d+)$/.exec(attempt.getId());
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return max + 1;
+}
 
 class QuizExamApplication {
   private readonly users: Repository<User>;
@@ -24,8 +130,12 @@ class QuizExamApplication {
 
   public constructor() {
     this.users = new InMemoryRepository<User>();
-    this.quizzes = new InMemoryRepository<Quiz>();
-    this.attempts = new InMemoryRepository<QuizAttempt>();
+    this.quizzes = new LocalStorageRepository<Quiz>("quiz_engine_quizzes", serializeQuiz, deserializeQuiz);
+    this.attempts = new LocalStorageRepository<QuizAttempt>(
+      "quiz_engine_attempts",
+      serializeAttempt,
+      deserializeAttempt
+    );
     this.zeroGrades = new Map<string, number>();
 
     this.users.save(new Student("student-001", "Awa Ndiaye", "student@example.com", "pass"));
@@ -36,10 +146,13 @@ class QuizExamApplication {
     this.studentQuiz = new StudentQuizService(
       this.quizzes,
       (attempt) => this.attempts.save(attempt),
-      (studentId, quizId, grade) => this.zeroGrades.set(`${studentId}:${quizId}`, grade)
+      (studentId, quizId, grade) => this.zeroGrades.set(`${studentId}:${quizId}`, grade),
+      nextAttemptNumber(this.attempts.findAll())
     );
     this.grading = new GradingService(this.quizzes, this.attempts);
-    this.seed();
+    if (this.quizzes.findAll().length === 0) {
+      this.seed();
+    }
   }
 
   public render(root: HTMLElement): void {

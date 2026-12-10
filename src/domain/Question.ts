@@ -1,6 +1,17 @@
 import type { Identifiable } from "./Identifiable";
 import type { AnswerGrade } from "./AnswerGrade";
 
+export interface QuestionOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+export type SerializedQuestion =
+  | { type: "mcq"; id: string; prompt: string; points: number; choices: string[]; correctChoiceIndex: number }
+  | { type: "true_false"; id: string; prompt: string; points: number; correctAnswer: boolean | null }
+  | { type: "short_answer"; id: string; prompt: string; points: number; expectedAnswer: string }
+  | { type: "written"; id: string; prompt: string; points: number };
+
 export abstract class Question implements Identifiable {
   private readonly id: string;
   private readonly prompt: string;
@@ -26,6 +37,10 @@ export abstract class Question implements Identifiable {
     return this.points;
   }
 
+  public getOptions(): QuestionOption[] {
+    return [];
+  }
+
   protected validateBase(): string | null {
     if (this.prompt.trim().length === 0) return "Question prompt cannot be empty";
     if (this.points <= 0) return "Question points must be greater than 0";
@@ -38,4 +53,6 @@ export abstract class Question implements Identifiable {
   public abstract isManuallyGraded(): boolean;
 
   public abstract grade(answer: string, manualPoints?: number): AnswerGrade;
+
+  public abstract toRecord(): SerializedQuestion;
 }

@@ -4,7 +4,7 @@ import type { Question } from "./Question";
 export class Quiz implements Identifiable {
   private readonly id: string;
   private readonly teacherId: string;
-  private readonly title: string;
+  private title: string;
   private timeLimit: number;
   private passingScore: number;
   private readonly questions: Question[];
@@ -51,6 +51,30 @@ export class Quiz implements Identifiable {
     this.questions.push(question);
   }
 
+  public updateDetails(title: string, timeLimit: number, passingScore: number): string | null {
+    if (title.trim().length === 0) return "Quiz title cannot be empty";
+    if (!Number.isFinite(timeLimit) || timeLimit < 0) return "Time limit cannot be negative";
+    if (!Number.isFinite(passingScore) || passingScore < 0 || passingScore > this.getTotalPoints()) {
+      return "Passing score must be between 0 and total points";
+    }
+    this.title = title.trim();
+    this.timeLimit = timeLimit;
+    this.passingScore = passingScore;
+    return null;
+  }
+
+  public removeQuestion(questionId: string): string | null {
+    const index = this.questions.findIndex((question) => question.getId() === questionId);
+    if (index === -1) return "Question not found";
+    if (this.questions.length <= 1) return "A quiz must have at least 1 question";
+    const remainingPoints = this.getTotalPoints() - this.questions[index].getPoints();
+    if (this.passingScore > remainingPoints) {
+      return "Cannot remove question: passing score exceeds remaining total points";
+    }
+    this.questions.splice(index, 1);
+    return null;
+  }
+
   public getQuestions(): Question[] {
     return [...this.questions];
   }
@@ -65,6 +89,10 @@ export class Quiz implements Identifiable {
 
   public publish(): void {
     this.published = true;
+  }
+
+  public unpublish(): void {
+    this.published = false;
   }
 
   public isPublished(): boolean {

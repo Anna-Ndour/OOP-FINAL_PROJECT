@@ -1,4 +1,4 @@
-import { Question } from "./Question";
+import { Question, type QuestionOption, type SerializedQuestion } from "./Question";
 import type { AnswerGrade } from "./AnswerGrade";
 
 export class MCQQuestion extends Question {
@@ -13,6 +13,14 @@ export class MCQQuestion extends Question {
 
   public getChoices(): string[] {
     return [...this.choices];
+  }
+
+  public getCorrectChoiceIndex(): number {
+    return this.correctChoiceIndex;
+  }
+
+  public getOptions(): QuestionOption[] {
+    return this.choices.map((label, index) => ({ value: String(index), label }));
   }
 
   public validate(): string | null {
@@ -33,5 +41,16 @@ export class MCQQuestion extends Question {
     const selected = Number(answer);
     const correct = answer.trim().length > 0 && selected === this.correctChoiceIndex;
     return { graded: true, pointsEarned: correct ? this.getPoints() : 0, status: "graded" };
+  }
+
+  public toRecord(): SerializedQuestion {
+    return {
+      type: "mcq",
+      id: this.getId(),
+      prompt: this.getPrompt(),
+      points: this.getPoints(),
+      choices: [...this.choices],
+      correctChoiceIndex: this.correctChoiceIndex
+    };
   }
 }

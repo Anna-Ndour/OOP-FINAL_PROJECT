@@ -1,4 +1,4 @@
-import { Question } from "./Question";
+import { Question, type SerializedQuestion } from "./Question";
 import type { AnswerGrade } from "./AnswerGrade";
 
 export class ShortAnswerQuestion extends Question {
@@ -7,6 +7,10 @@ export class ShortAnswerQuestion extends Question {
   public constructor(id: string, prompt: string, points: number, expectedAnswer: string) {
     super(id, prompt, points);
     this.expectedAnswer = expectedAnswer;
+  }
+
+  public getExpectedAnswer(): string {
+    return this.expectedAnswer;
   }
 
   public validate(): string | null {
@@ -25,5 +29,15 @@ export class ShortAnswerQuestion extends Question {
   public grade(answer: string): AnswerGrade {
     const correct = answer.trim().toLowerCase() === this.expectedAnswer.trim().toLowerCase();
     return { graded: true, pointsEarned: correct ? this.getPoints() : 0, status: "graded" };
+  }
+
+  public toRecord(): SerializedQuestion {
+    return {
+      type: "short_answer",
+      id: this.getId(),
+      prompt: this.getPrompt(),
+      points: this.getPoints(),
+      expectedAnswer: this.expectedAnswer
+    };
   }
 }

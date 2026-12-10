@@ -85,6 +85,20 @@ button:hover { filter: brightness(1.06); }
 .response-row input { max-width: 140px; }
 
 .quiz-choice { margin: 4px 6px 4px 0; background: #ede7f7; color: #513a78; }
+.option-list { display: grid; gap: 8px; margin-top: 8px; }
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+  margin-bottom: 0;
+  padding: 8px 12px;
+  border: 1px solid #e6dff2;
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+}
+.option-item input { width: auto; margin: 0; }
 .message { margin-top: 16px; padding: 14px; border-radius: 12px; background: #f2edfa; color: #4f3a69; }
 .result { margin-top: 18px; padding: 18px; border-radius: 12px; background: #eaf7f3; color: #1d5a49; }
 .result p { margin-bottom: 0; }

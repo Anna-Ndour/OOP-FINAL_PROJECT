@@ -18,6 +18,7 @@ sequenceDiagram
 
     T->>UI: Enters title, time limit, passing score and questions, clicks "Create quiz"
     UI->>QS: createQuiz(teacherId, title, timeLimit, passingScore, questionInputs)
+    create participant QZ as quiz: Quiz
     QS->>QZ: new Quiz(id, teacherId, title, timeLimit, passingScore)
     loop For each question input
         QS->>QS: createQuestion(input)
@@ -70,8 +71,11 @@ sequenceDiagram
     end
     UI->>S: createAttempt(studentId, quiz, today)
     S-->>UI: attempt
-    Student->>UI: Types answers (no response created yet)
-    Student->>UI: Clicks Submit
+    loop For each question
+        UI->>Q: getOptions()
+        Q-->>UI: choices or empty list
+    end
+    Student->>UI: Selects options or types answers, clicks Submit
     loop For each question
         UI->>S: createResponse(id, question, answer)
         S-->>UI: response
@@ -83,8 +87,8 @@ sequenceDiagram
     UI->>S: submitQuiz(attempt, answers, today)
     S->>A: submit(today)
     break Deadline passed
-        S->>S: this.saveZeroGrade(studentId, quizId, 0)
-        S-->>UI: refused, score = 0
+        Note over S: Records zero via saveZeroGrade callback
+        S-->>UI: refused, totalScore = 0
         UI-->>Student: reason + "Score = 0."
     end
     loop For each answer
@@ -94,7 +98,8 @@ sequenceDiagram
         S->>R: applyGrade(AnswerGrade)
     end
     S->>A: calculateTotalScore()
-    S->>S: this.saveAttempt(attempt)
+    Note over S: Saves attempt via saveAttempt callback
+    S-->>UI: ok, totalScore
     UI-->>Student: "Answers submitted. Result available after the deadline."
 ```
 
@@ -115,17 +120,17 @@ sequenceDiagram
     participant Q as question: Question
     participant R as response: StudentResponse
 
-    T->>UI: Enters the written grade and clicks "Save grade"
+    T->>UI: Enters the written grade and clicks "Save written grades"
     UI->>GS: gradeQuizAttempt(teacherId, attemptId, essayGrades)
     GS->>AR: findById(attemptId)
     break Attempt not found
-        GS-->>UI: Throw "Attempt not found"
+        GS-->>UI: Throw "Attempt not found."
         UI-->>T: Display error
     end
     GS->>A: getQuizId()
     GS->>QR: findById(quizId)
     break Quiz not found
-        GS-->>UI: Throw "Quiz not found"
+        GS-->>UI: Throw "Quiz not found."
         UI-->>T: Display error
     end
     GS->>QZ: getTeacherId()
@@ -139,7 +144,7 @@ sequenceDiagram
         GS->>QZ: getQuestion(questionId)
         GS->>Q: isManuallyGraded()
         alt Written response pending and a mark was supplied
-            GS->>R: getGradingStatus()
+            GS->>R: isGraded()
             GS->>Q: grade(response, manualPoints)
             Q-->>GS: AnswerGrade
             GS->>Q: getPoints()
@@ -150,12 +155,12 @@ sequenceDiagram
         end
     end
     GS->>AR: save(attempt)
+    GS->>GS: toResult(attempt, "Teacher grading saved.")
     GS->>A: getId()
     GS->>A: calculateTotalScore()
     GS->>A: getGradingStatus()
-    GS->>GS: new GradeResult(attemptId, totalScore, gradingStatus, message)
     GS-->>UI: GradeResult
     UI-->>T: Display status, total score and message
 ```
 
-**Fragments used across the three diagrams:** `loop`, `break`, `alt`, `opt` is not needed. Each matches a `for`, an early `return`/`throw` or an `if` in the code.
+**Fragments used across the three diagrams:** `loop`, `break`, `alt`. Each matches a `for`, an early `return`/`throw` or an `if` in the code.
