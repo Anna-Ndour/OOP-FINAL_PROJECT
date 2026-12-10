@@ -76,6 +76,8 @@ sequenceDiagram
 
     loop for each question
         Student->>UI: types an answer
+        UI->>S: createResponse(responseID, question, answer)
+        S-->>UI: response
         UI->>S: saveAnswer(attempt, response)
         S->>Attempt: addResponse(response)
     end
@@ -88,7 +90,7 @@ sequenceDiagram
     alt submitted before deadline
         S->>Attempt: calculateTotalScore()
         S-->>UI: ok, totalScore
-        UI-->>Student: displays the grade (written answers pending)
+        UI-->>Student: shows confirmation; result available after the deadline
     else deadline has passed
         S-->>UI: refused, score = 0
         UI-->>Student: displays score = 0
@@ -103,6 +105,7 @@ sequenceDiagram
 | `getAvailableQuizzes()` | `services/StudentQuizService.ts` — `getAvailableQuizzes` |
 | `accessQuiz(quiz)` | `services/StudentQuizService.ts` — `accessQuiz` |
 | `createAttempt(...)` | `services/StudentQuizService.ts` — `createAttempt` |
+| `createResponse(...)` | `services/StudentQuizService.ts` — `createResponse` (written vs objective response) |
 | `saveAnswer(...)` | `services/StudentQuizService.ts` — `saveAnswer` |
 | `addResponse(...)` | `domain/QuizAttempt.ts` — `addResponse` (R1) |
 | `submitQuiz(...)` | `services/StudentQuizService.ts` — `submitQuiz` |

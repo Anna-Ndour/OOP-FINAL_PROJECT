@@ -1,6 +1,5 @@
 import type { AuthService } from "../services/AuthService";
 import type { StudentQuizService } from "../services/StudentQuizService";
-import { TextResponse } from "../domain/TextResponse";
 import type { QuizAttempt } from "../domain/QuizAttempt";
 import type { Quiz } from "../Member1/src/domain/Quiz";
 import type { Question } from "../Member1/src/domain/Question";
@@ -144,8 +143,9 @@ export class StudentScreen {
         let responseID = 1;
         const answers = this.currentQuestions.map((question) => ({
             question: question,
-            response: new TextResponse(
+            response: this.quizService.createResponse(
                 responseID++,
+                question,
                 this.answers.get(question.getId()) ?? ""
             ),
         }));
@@ -165,6 +165,6 @@ export class StudentScreen {
             this.showMessage(container, `${result.reason} Score = 0.`);
             return;
         }
-        this.showMessage(container, `Answers submitted. Score: ${result.totalScore}.`);
+        this.showMessage(container, "Answers submitted. Result available after the deadline.");
     }
 }

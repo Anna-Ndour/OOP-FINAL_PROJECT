@@ -4,6 +4,8 @@ import type { Repository } from "../Member1/src/storage/Repository";
 
 import { QuizAttempt } from "../domain/QuizAttempt";
 import type { StudentResponse } from "../domain/StudentResponse";
+import { TextResponse } from "../domain/TextResponse";
+import { WrittenResponse } from "../domain/WrittenResponse";
 
 export type AccessResult =
     | { ok: true; questions: Question[] }
@@ -58,6 +60,15 @@ export class StudentQuizService {
             return { ok: false, reason: "This quiz is not available." };
         }
         return { ok: true, questions: quiz.getQuestions() };
+    }
+
+    // Diagram: "Save response" for each question. The question says whether
+    // it waits for the teacher, so no instanceof and no if on the type.
+    createResponse(responseID: number, question: Question, answer: string): StudentResponse {
+        const probe = question.grade("");
+        return probe.status === "awaiting_grade"
+            ? new WrittenResponse(responseID, answer)
+            : new TextResponse(responseID, answer);
     }
 
     // Diagram: "Create quiz attempt". The deadline comes from the time limit
