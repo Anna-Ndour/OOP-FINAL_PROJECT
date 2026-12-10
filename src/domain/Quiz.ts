@@ -6,6 +6,8 @@ export class Quiz {
   private title: string;
   private timeLimit: number;
   private passingScore: number;
+  private deadline: Date | null;
+  private published: boolean;
   private readonly questions: Question[];
 
   constructor(
@@ -13,13 +15,16 @@ export class Quiz {
     teacherId: string,
     title: string,
     timeLimit: number,
-    passingScore: number
+    passingScore: number,
+    deadline: Date | null = null
   ) {
     this.id = id;
     this.teacherId = teacherId;
     this.title = title;
     this.timeLimit = timeLimit;
     this.passingScore = passingScore;
+    this.deadline = deadline;
+    this.published = false;
     this.questions = [];
   }
 
@@ -41,6 +46,43 @@ export class Quiz {
 
   getPassingScore(): number {
     return this.passingScore;
+  }
+
+  getDeadline(): Date | null {
+    return this.deadline;
+  }
+
+  isPublished(): boolean {
+    return this.published;
+  }
+
+  setDeadline(deadline: Date | null): void {
+    this.deadline = deadline;
+  }
+
+  publish(now: Date = new Date()): string | null {
+    const readyError = this.validateReady();
+    if (readyError !== null) {
+      return readyError;
+    }
+    if (this.published) {
+      return "Quiz is already published";
+    }
+    if (this.deadline !== null && this.deadline.getTime() <= now.getTime()) {
+      return "Deadline must be in the future";
+    }
+    this.published = true;
+    return null;
+  }
+
+  isOpen(now: Date = new Date()): boolean {
+    if (!this.published) {
+      return false;
+    }
+    if (this.deadline !== null && now.getTime() >= this.deadline.getTime()) {
+      return false;
+    }
+    return true;
   }
 
   getQuestions(): Question[] {

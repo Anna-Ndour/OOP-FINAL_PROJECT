@@ -9,6 +9,7 @@
 | R3 | MCQ, True/False, and Short Answer questions require a predefined correct answer (auto-graded); Written questions have no predefined answer and await manual teacher grading |
 | R4 | An MCQ must have at least 2 choices and exactly 1 valid correct answer |
 | R5 | A teacher can choose an optional time limit; when `timeLimit` reaches `0`, the quiz closes (unanswered questions receive `0` points) |
+| R6 | A quiz starts unpublished (`published = false`); to publish, it must be valid and any `deadline` must be in the future. Once `now >= deadline`, the quiz is closed |
 
 ## 1. Use-Case Diagram
 

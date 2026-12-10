@@ -24,6 +24,9 @@ export class CreateQuizScreen {
         <div class="field">
           <label>Passing Score: <input id="quiz-passing" type="number" value="0" min="0" /></label>
         </div>
+        <div class="field">
+          <label>Deadline (optional): <input id="quiz-deadline" type="datetime-local" /></label>
+        </div>
 
         <fieldset>
           <legend>Add Question</legend>
@@ -44,6 +47,7 @@ export class CreateQuizScreen {
 
         <ul id="question-list"></ul>
         <button id="create-quiz-btn" type="button">Create Quiz</button>
+        <button id="publish-quiz-btn" type="button" disabled>Publish Quiz</button>
         <p id="create-quiz-message"></p>
       </section>
     `;
@@ -52,8 +56,10 @@ export class CreateQuizScreen {
     const extraDiv = container.querySelector("#q-extra") as HTMLDivElement;
     const addBtn = container.querySelector("#add-question-btn") as HTMLButtonElement;
     const createBtn = container.querySelector("#create-quiz-btn") as HTMLButtonElement;
+    const publishBtn = container.querySelector("#publish-quiz-btn") as HTMLButtonElement;
     const questionList = container.querySelector("#question-list") as HTMLUListElement;
     const messageEl = container.querySelector("#create-quiz-message") as HTMLParagraphElement;
+    let lastCreatedQuizId: string | null = null;
 
     typeSelect.addEventListener("change", () => {
       const t = typeSelect.value;
@@ -119,13 +125,16 @@ export class CreateQuizScreen {
       const passingScore = Number(
         (container.querySelector("#quiz-passing") as HTMLInputElement).value
       );
+      const rawDeadline = (container.querySelector("#quiz-deadline") as HTMLInputElement).value;
+      const deadline = rawDeadline.length > 0 ? new Date(rawDeadline) : null;
 
       const result = this.quizService.createQuiz(
         this.teacherId,
         title,
         timeLimit,
         passingScore,
-        questionDrafts
+        questionDrafts,
+        deadline
       );
 
       if (!result.ok) {
@@ -133,7 +142,21 @@ export class CreateQuizScreen {
         return;
       }
 
+      lastCreatedQuizId = result.quiz.getId();
+      publishBtn.disabled = false;
       messageEl.textContent = `Quiz created successfully: "${result.quiz.getTitle()}" (${result.quiz.getTotalPoints()} pts)`;
+    });
+
+    publishBtn.addEventListener("click", () => {
+      if (lastCreatedQuizId === null) {
+        return;
+      }
+      const result = this.quizService.publishQuiz(lastCreatedQuizId);
+      if (!result.ok) {
+        messageEl.textContent = result.reason;
+        return;
+      }
+      messageEl.textContent = `Quiz "${result.quiz.getTitle()}" published successfully`;
     });
   }
 }

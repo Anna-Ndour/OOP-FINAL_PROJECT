@@ -82,10 +82,18 @@ export class QuizService {
     title: string,
     timeLimit: number,
     passingScore: number,
-    questionInputs: QuestionInput[]
+    questionInputs: QuestionInput[],
+    deadline: Date | null = null
   ): CreateQuizResult {
     const id = `QUIZ-${this.nextQuizNumber++}`;
-    const quiz = new Quiz(id, teacherId, title, timeLimit, passingScore);
+    const quiz = new Quiz(
+      id,
+      teacherId,
+      title,
+      timeLimit,
+      passingScore,
+      deadline
+    );
 
     if (timeLimit > 0) {
       quiz.setTimer(timeLimit);
@@ -105,6 +113,19 @@ export class QuizService {
       return { ok: false, reason: readyError };
     }
 
+    this.quizzes.save(quiz);
+    return { ok: true, quiz };
+  }
+
+  publishQuiz(quizId: string, now: Date = new Date()): CreateQuizResult {
+    const quiz = this.quizzes.findById(quizId);
+    if (quiz === undefined) {
+      return { ok: false, reason: "Quiz not found" };
+    }
+    const publishError = quiz.publish(now);
+    if (publishError !== null) {
+      return { ok: false, reason: publishError };
+    }
     this.quizzes.save(quiz);
     return { ok: true, quiz };
   }
