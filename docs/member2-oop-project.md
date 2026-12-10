@@ -39,7 +39,7 @@ One description for each use case that has a sequence diagram (section 4), writt
 |**Primary actor**|Student|
 |**Preconditions**|The quiz must be available.|
 |**Main success scenario**|1\. The student opens the list of available quizzes. 2. The system published quizzes and their deadlines. 3. The student selects a quiz. 4. The system checks that whether the deadline has passed. 5. If the deadline has not passed, the system displays the quiz questions. 6. The student answers wheter MCQ or written based on the format. 7. The system stores the student's responses in the current quiz attemp. 8. The student proceeds to submit the answers |
-|**Extensions**|**2a.** No Published quiz is available: the system displays a message. The use case ends. **3a.** The quiz deadline has passed: the system does not allow the student to start the quiz.The use case ends. |
+|**Extensions**|**2a.** No Published quiz is available: the system displays a message. The use case ends. **3a.** The quiz deadline has passed before submission: the system refuses the submission, records a score of 0 and shows a message. The use case ends. |
 |**Postconditions**|The quiz attempt is created and the student's responses are stored. The attemp is ready for submission.|
 
 ## 4\. Sequence Diagrams (model for `docs/sequence-diagrams.md`)
@@ -53,47 +53,60 @@ sequenceDiagram
     actor Student
     participant UI as screen: StudentScreen
     participant Auth as auth: AuthService
+    participant DB as users: MySQLRepository
     participant S as quizService: StudentQuizService
-    participant Attempt as attempt: QuizAttempt
+    participant A as attempt: QuizAttempt
+    participant Q as question: Question
+    participant R as response: StudentResponse
 
-    Student->>UI: enters email and password
+    Student->>UI: Enters email and password, clicks Log in
     UI->>Auth: authenticate(email, password)
-    Auth-->>UI: ok or reason
-    UI-->>Student: login successful / reason
+    Auth->>DB: findByEmail(email)
+    DB-->>Auth: user
+    break Login refused
+        Auth-->>UI: reason
+        UI-->>Student: "Account not found" or "Access denied"
+    end
+    UI-->>Student: Logged in
 
-    Student->>UI: opens the quiz list
     UI->>S: getAvailableQuizzes()
-    S-->>UI: quizzes where isPublished() is true
-    UI-->>Student: displays available quizzes
-
-    Student->>UI: selects a quiz
+    S-->>UI: published quizzes
     UI->>S: accessQuiz(quiz)
-    S-->>UI: questions or "This quiz is not available."
-    UI-->>Student: displays questions or reason
-
+    break Quiz not available
+        S-->>UI: "This quiz is not available."
+        UI-->>Student: reason
+    end
+    S-->>UI: questions
     UI->>S: createAttempt(studentID, quiz, today)
     S-->>UI: attempt
 
-    loop for each question
-        Student->>UI: types an answer
+    Student->>UI: Types answers (no response created yet)
+    Student->>UI: Clicks Submit
+    loop For each question
         UI->>S: createResponse(responseID, question, answer)
         S-->>UI: response
-        UI->>S: saveAnswer(attempt, response)
-        S->>Attempt: addResponse(response)
     end
-
-    Student->>UI: clicks Submit
+    loop For each answer
+        UI->>S: saveAnswer(attempt, response)
+        S->>A: addResponse(response)
+    end
     UI->>S: submitQuiz(attempt, answers, today)
-    S->>Attempt: submit(today)
-    Note over S: question.grade() + response.applyGrade()
-
-    alt submitted before deadline
-        S->>Attempt: calculateTotalScore()
+    S->>A: submit(today)
+    alt Submitted before deadline
+        loop For each answer
+            S->>R: getResponse()
+            S->>Q: grade(answer)
+            Q-->>S: GradeResult
+            S->>R: applyGrade(GradeResult)
+        end
+        S->>A: calculateTotalScore()
+        S->>S: this.saveAttempt(attempt)
         S-->>UI: ok, totalScore
-        UI-->>Student: shows confirmation; result available after the deadline
-    else deadline has passed
+        UI-->>Student: "Answers submitted. Result available after the deadline."
+    else Deadline has passed
+        S->>S: this.saveZeroGrade(studentID, quizID, 0)
         S-->>UI: refused, score = 0
-        UI-->>Student: displays score = 0
+        UI-->>Student: reason + "Score = 0."
     end
 ```
 
@@ -102,17 +115,23 @@ sequenceDiagram
 | Message du diagramme | Fichier et méthode |
 |---|---|
 | `authenticate(email, password)` | `services/AuthService.ts` — `authenticate` |
+| `findByEmail(email)` | `storage/MySQLRepository.ts` — `findByEmail` |
 | `getAvailableQuizzes()` | `services/StudentQuizService.ts` — `getAvailableQuizzes` |
 | `accessQuiz(quiz)` | `services/StudentQuizService.ts` — `accessQuiz` |
 | `createAttempt(...)` | `services/StudentQuizService.ts` — `createAttempt` |
-| `createResponse(...)` | `services/StudentQuizService.ts` — `createResponse` (written vs objective response) |
+| `createResponse(...)` | `services/StudentQuizService.ts` — `createResponse` |
 | `saveAnswer(...)` | `services/StudentQuizService.ts` — `saveAnswer` |
 | `addResponse(...)` | `domain/QuizAttempt.ts` — `addResponse` (R1) |
 | `submitQuiz(...)` | `services/StudentQuizService.ts` — `submitQuiz` |
 | `submit(today)` | `domain/QuizAttempt.ts` — `submit` (R1) |
+| `getResponse()` | `domain/StudentResponse.ts` — `getResponse` |
+| `grade(answer)` | `Member1/src/domain/Question.ts` — `grade` (R2/R3) |
+| `applyGrade(GradeResult)` | `domain/StudentResponse.ts` — `applyGrade` (R2/R3) |
 | `calculateTotalScore()` | `domain/QuizAttempt.ts` — `calculateTotalScore` (R3) |
-| score = 0 | `services/StudentQuizService.ts` — `saveZeroGrade(...)` (R5) |
-| `question.grade()` + `applyGrade()` | `Question.ts` de Member 1 + `domain/StudentResponse.ts` (R2/R3) |
+| `this.saveAttempt(attempt)` | `services/StudentQuizService.ts` — callback `saveAttempt` |
+| `this.saveZeroGrade(...)` | `services/StudentQuizService.ts` — callback `saveZeroGrade` (R5) |
+
+R4 est codée dans `StudentQuizService.revealGradesAfterDeadline(...)` mais pas encore appelée par l’écran : ce branchement se fera dans `main`. Le score n’est donc pas montré à la soumission ; l’écran affiche seulement la confirmation.
 
 ## 3\. Class Diagram
 ```mermaid
