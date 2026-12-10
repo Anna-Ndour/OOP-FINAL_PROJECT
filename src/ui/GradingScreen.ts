@@ -1,6 +1,5 @@
 import type { AppServices } from "./AppServices";
 import type { QuizAttempt } from "../domain/QuizAttempt";
-import type { Quiz } from "../domain/Quiz";
 
 export class GradingScreen {
   private readonly services: AppServices;

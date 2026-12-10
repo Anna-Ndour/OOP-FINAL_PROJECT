@@ -18,7 +18,6 @@ sequenceDiagram
 
     T->>UI: Enters title, time limit, passing score and questions, clicks "Create quiz"
     UI->>QS: createQuiz(teacherId, title, timeLimit, passingScore, questionInputs)
-    create participant QZ as quiz: Quiz
     QS->>QZ: new Quiz(id, teacherId, title, timeLimit, passingScore)
     loop For each question input
         QS->>QS: createQuestion(input)
