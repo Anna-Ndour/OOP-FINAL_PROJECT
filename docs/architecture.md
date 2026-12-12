@@ -1,43 +1,33 @@
 # Architecture
 
-## The layers
+## Layers
 
-```mermaid
-flowchart TB
-    subgraph UI["ui/"]
-        S1["CreateQuizScreen · ManageQuizScreen · StudentScreen<br/>GradingScreen · ResultScreen · AppShell"]
-    end
-    subgraph SV["services/"]
-        S2["QuizService · AuthService<br/>StudentQuizService · GradingService"]
-    end
-    subgraph DOM["domain/"]
-        S3["Question kinds · Quiz · User kinds<br/>StudentResponse kinds · QuizAttempt · GradeResult"]
-    end
-    subgraph ST["storage/"]
-        S4["Repository interface<br/>InMemoryRepository · LocalStorageRepository"]
-    end
-    UI -->|calls| SV
-    SV -->|uses| DOM
-    SV -->|uses| ST
+```text
+ui/         screens (login, create quiz, manage, take quiz, grade, results).
+            Shows data and sends actions to the services. Never mutates domain fields directly.
+  ↓ calls
+services/   authService, QuizService, StudentQuizService, GradingService.
+            Orchestrate each use case step by step.
+  ↓ uses
+domain/     User hierarchy, Question hierarchy, Quiz, quizAttempt, responses, Gradable.
+            All business rules live here (or in the service when several objects are needed).
+  ↓ used by
+storage/    Repository<T> interface and MySQLRepository<T> (in-memory Map, named after the class diagram).
 ```
 
-Each layer uses only the layers below it. `domain/` imports nothing from `ui/` or `storage/` and has no DOM library. `src/app.ts` is the only file that creates repositories, services and sample data.
+## Rules of the layers
 
-| Layer | Folder | Job | Must not |
-|---|---|---|---|
-| UI | `src/ui/` | Show data, read what the user typed, call one service method per action, show the result or refusal | Check a rule or change a domain field |
-| Services | `src/services/` | Run a use case: find objects, ask them to act, in order | Hold a rule that belongs to one object |
-| Domain | `src/domain/` | Business objects and all their rules | Import UI or storage |
-| Storage | `src/storage/` | Keep objects behind `Repository<T>` and find them by id | Contain a business rule |
+1. `domain/` imports nothing from `ui/` or `storage/`.
+2. A rule is enforced in the domain class that owns the data (or in the service when it spans several objects). The UI may also disable a button, but the domain/service still refuses the action.
+3. The UI never changes a domain object's private fields. It calls a service method and shows the result (success or refusal message).
 
-## Path of one click
+## Path of one user action (publish a quiz)
 
-The teacher enters `8` for the written question and clicks **Save written grades** in `GradingScreen`:
+1. Teacher clicks **Publish** on the create/manage screen (`ui`).
+2. UI calls `quizService.publishQuiz(quizId)`.
+3. `QuizService` loads the quiz from `MySQLRepository`, then calls `quiz.publish()`.
+4. `Quiz.publish()` checks: non-empty title, at least one question, passing score between 0 and total points. If any rule fails it returns `false` and the quiz stays unpublished.
+5. On success the service saves the quiz again and returns `true`.
+6. UI shows “Quiz published” or “Publication refused”.
 
-1. The screen reads the mark and calls `gradingService.gradeQuizAttempt(teacherId, attemptId, grades)`. It checks nothing.
-2. `GradingService` finds the attempt and quiz through the repositories, and refuses if `quiz.getTeacherId()` is not `teacherId`.
-3. For each pending written response, `question.grade(response.getResponse(), 8)` validates the mark, and `response.recordGrade(...)` enforces “graded once, within maximum”.
-4. The service calls `attemptRepository.save(attempt)` **before** building the result, then `toResult(...)` asks `getId()`, `calculateTotalScore()` and `getGradingStatus()` and creates `GradeResult`.
-5. The screen shows the status and total score, or the refusal message.
-
-`users` uses `InMemoryRepository<User>`, while `quizzes` and `attempts` use `LocalStorageRepository<T>` so quizzes, submissions and grades survive page refreshes.
+The same pattern is used for every use case: UI → service → domain rule → repository → back to UI with a clear message.

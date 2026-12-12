@@ -1,110 +1,51 @@
-import type { Repository } from "../storage/Repository";
 import type { Quiz } from "../domain/Quiz";
-import type { Question } from "../domain/Question";
-import { QuizAttempt } from "../domain/QuizAttempt";
-import type { StudentResponse } from "../domain/StudentResponse";
-import { TextResponse } from "../domain/TextResponse";
-import { WrittenResponse } from "../domain/WrittenResponse";
-
-export type AccessResult = { ok: true; questions: Question[] } | { ok: false; reason: string };
-export type SubmitResult = { ok: true; totalScore: number } | { ok: false; reason: string; totalScore: number };
-export type RevealResult = { ok: true; grades: (number | null)[] } | { ok: false; reason: string };
+import { quizAttempt } from "../domain/quizAttempt";
+import type { studentResponse } from "../domain/studentResponse";
+import type { Repository } from "../storage/Repository";
 
 export class StudentQuizService {
-  private readonly quizzes: Repository<Quiz>;
-  private readonly saveAttempt: (attempt: QuizAttempt) => void;
-  private readonly saveZeroGrade: (studentId: string, quizId: string, grade: number) => void;
-  private nextAttemptNumber: number;
-
-  public constructor(
-    quizzes: Repository<Quiz>,
-    saveAttempt: (attempt: QuizAttempt) => void,
-    saveZeroGrade: (studentId: string, quizId: string, grade: number) => void,
-    initialAttemptNumber = 1
-  ) {
+  private quizzes: Repository<Quiz>;
+  private attempts: Repository<quizAttempt>;
+  constructor(quizzes: Repository<Quiz>, attempts: Repository<quizAttempt>) {
     this.quizzes = quizzes;
-    this.saveAttempt = saveAttempt;
-    this.saveZeroGrade = saveZeroGrade;
-    this.nextAttemptNumber = initialAttemptNumber;
+    this.attempts = attempts;
   }
-
-  public getAvailableQuizzes(): Quiz[] {
-    return this.quizzes.findAll().filter((quiz) => quiz.isPublished());
+  getAvailableQuizzes(now: Date): Quiz[] {
+    return this.quizzes.findAll().filter((q) => q.isAvailable(now));
   }
-
-  public accessQuiz(quiz: Quiz): AccessResult {
-    if (!quiz.isPublished()) return { ok: false, reason: "This quiz is not available." };
-    return { ok: true, questions: quiz.getQuestions() };
+  getAttemptsByStudent(studentId: string): quizAttempt[] {
+    return this.attempts.findAll().filter((a) => a.getStudentId() === studentId);
   }
-
-  public createAttempt(studentId: string, quiz: Quiz, startDate: Date): QuizAttempt {
-    return new QuizAttempt(
-      `ATTEMPT-${this.nextAttemptNumber++}`,
-      studentId,
-      quiz.getId(),
-      quiz.getDeadline(startDate),
-      []
-    );
+  startAttempt(attemptId: string, quizId: string, studentId: string, now: Date): quizAttempt | undefined {
+    const quiz = this.quizzes.findById(quizId);
+    if (!quiz || !quiz.isAvailable(now) || this.attempts.findById(attemptId)) return undefined;
+    const already = this.attempts.findAll().some((a) => a.getQuizId() === quizId && a.getStudentId() === studentId);
+    if (already) return undefined;
+    const attempt = new quizAttempt(attemptId, quizId, studentId);
+    this.attempts.save(attemptId, attempt);
+    return attempt;
   }
-
-  // One response kind per answer. The question says how it is graded; no instanceof.
-  public createResponse(id: string, question: Question, answer: string): StudentResponse {
-    return question.isManuallyGraded()
-      ? new WrittenResponse(id, question.getId(), answer)
-      : new TextResponse(id, question.getId(), answer);
+  recordAnswer(attemptId: string, response: studentResponse): boolean {
+    const attempt = this.attempts.findById(attemptId);
+    if (!attempt) return false;
+    const quiz = this.quizzes.findById(attempt.getQuizId());
+    if (!quiz?.getQuestions().some((q) => q.getId() === response.getQuestionId())) return false;
+    if (!attempt.recordResponse(response)) return false;
+    this.attempts.save(attemptId, attempt);
+    return true;
   }
-
-  public saveAnswer(attempt: QuizAttempt, response: StudentResponse): boolean {
-    return attempt.addResponse(response);
-  }
-
-  public submitQuiz(
-    attempt: QuizAttempt,
-    answers: { question: Question; response: StudentResponse }[],
-    today: Date
-  ): SubmitResult {
-    const submission = attempt.submit(today);
-    if (!submission.ok) {
-      this.saveZeroGrade(attempt.getStudentId(), attempt.getQuizId(), 0);
-      return { ok: false, reason: submission.reason, totalScore: 0 };
+  submitAttempt(attemptId: string, now: Date): boolean {
+    const attempt = this.attempts.findById(attemptId);
+    if (!attempt) return false;
+    const quiz = this.quizzes.findById(attempt.getQuizId());
+    if (!quiz || !attempt.submit(now, quiz.getDeadline())) return false;
+    for (const question of quiz.getQuestions()) {
+      const response = attempt.getResponses().find((r) => r.getQuestionId() === question.getId());
+      if (!response) continue;
+      const points = question.grade(response);
+      if (points !== undefined) response.setAwardedPoints(points, question.getPoints());
     }
-    for (const answer of answers) {
-      const grade = answer.question.grade(answer.response.getResponse());
-      answer.response.applyGrade(grade);
-    }
-    const totalScore = attempt.calculateTotalScore();
-    this.saveAttempt(attempt);
-    return { ok: true, totalScore: totalScore };
-  }
-
-  // R4: nothing is revealed before the deadline.
-  public revealGradesAfterDeadline(attempt: QuizAttempt, today: Date): RevealResult {
-    if (attempt.isBeforeDeadline(today)) {
-      return { ok: false, reason: "Grades are available only after the deadline." };
-    }
-    return { ok: true, grades: attempt.getResponses().map((response) => response.getAwardedPoints()) };
-  }
-
-  // R5: a missing submission gets zero, after the deadline only.
-  public giveZeroToMissingSubmissions(
-    quiz: Quiz,
-    assignedStudentIds: string[],
-    attempts: QuizAttempt[],
-    today: Date
-  ): string[] {
-    if (today < quiz.getDeadline(new Date(today.getTime() - 365 * 24 * 60 * 60 * 1000))) {
-      return [];
-    }
-    const zeroed: string[] = [];
-    for (const studentId of assignedStudentIds) {
-      const submitted = attempts.some(
-        (attempt) => attempt.getStudentId() === studentId && attempt.getSubmitDate() !== null
-      );
-      if (!submitted) {
-        this.saveZeroGrade(studentId, quiz.getId(), 0);
-        zeroed.push(studentId);
-      }
-    }
-    return zeroed;
+    this.attempts.save(attemptId, attempt);
+    return true;
   }
 }

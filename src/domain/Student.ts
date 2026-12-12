@@ -1,7 +1,11 @@
 import { User } from "./User";
 
 export class Student extends User {
-  public constructor(id: string, name: string, email: string, password: string) {
-    super(id, name, email, password, "student");
+  private matricule: string;
+  constructor(id: string, name: string, email: string, matricule: string) {
+    super(id, name, email);
+    this.matricule = matricule;
   }
+  getMatricule(): string { return this.matricule; }
+  getRole(): string { return "Student"; }
 }

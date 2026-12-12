@@ -1,116 +1,46 @@
-import type { Repository } from "../storage/Repository";
 import { Quiz } from "../domain/Quiz";
 import type { Question } from "../domain/Question";
-import { MCQQuestion } from "../domain/MCQQuestion";
-import { TrueFalseQuestion } from "../domain/TrueFalseQuestion";
-import { ShortAnswerQuestion } from "../domain/ShortAnswerQuestion";
-import { WrittenQuestion } from "../domain/WrittenQuestion";
-
-export type QuestionInput =
-  | { type: "mcq"; prompt: string; points: number; choices: string[]; correctChoiceIndex: number }
-  | { type: "true_false"; prompt: string; points: number; correctAnswer: boolean | null }
-  | { type: "short_answer"; prompt: string; points: number; expectedAnswer: string }
-  | { type: "written"; prompt: string; points: number };
-
-export type CreateQuizResult = { ok: true; quiz: Quiz } | { ok: false; reason: string };
+import type { Repository } from "../storage/Repository";
 
 export class QuizService {
-  private readonly quizzes: Repository<Quiz>;
-  private nextQuizNumber: number;
-  private nextQuestionNumber: number;
+  private quizzes: Repository<Quiz>;
+  constructor(quizzes: Repository<Quiz>) { this.quizzes = quizzes; }
 
-  public constructor(quizzes: Repository<Quiz>) {
-    this.quizzes = quizzes;
-    this.nextQuizNumber = maxNumericSuffix(quizzes.findAll().map((quiz) => quiz.getId())) + 1;
-    this.nextQuestionNumber = maxNumericSuffix(
-      quizzes.findAll().flatMap((quiz) => quiz.getQuestions().map((question) => question.getId()))
-    ) + 1;
+  // Optional parameters are appended: every original call site stays valid.
+  createQuiz(id: string, teacherId: string, title: string, passingScore: number, deadline: Date, timeLimitMinutes?: number, description = '', instructions = ''): Quiz | undefined {
+    if (this.quizzes.findById(id) || title.trim() === "" || passingScore < 0) return undefined;
+    const quiz = new Quiz(id, teacherId, title, passingScore, deadline, timeLimitMinutes, description, instructions);
+    this.quizzes.save(id, quiz);
+    return quiz;
   }
 
-  public createQuestion(input: QuestionInput): Question {
-    const id = `Q${this.nextQuestionNumber++}`;
-    switch (input.type) {
-      case "mcq":
-        return new MCQQuestion(id, input.prompt, input.points, input.choices, input.correctChoiceIndex);
-      case "true_false":
-        return new TrueFalseQuestion(id, input.prompt, input.points, input.correctAnswer);
-      case "short_answer":
-        return new ShortAnswerQuestion(id, input.prompt, input.points, input.expectedAnswer);
-      case "written":
-        return new WrittenQuestion(id, input.prompt, input.points);
-    }
-  }
-
-  public createQuiz(
-    teacherId: string,
-    title: string,
-    timeLimit: number,
-    passingScore: number,
-    questionInputs: QuestionInput[]
-  ): CreateQuizResult {
-    const quiz = new Quiz(`QUIZ-${this.nextQuizNumber++}`, teacherId, title, timeLimit, passingScore);
-    for (const input of questionInputs) {
-      const question = this.createQuestion(input);
-      const error = question.validate();
-      if (error !== null) return { ok: false, reason: error };
-      quiz.addQuestion(question);
-    }
-    const readyError = quiz.validateReady();
-    if (readyError !== null) return { ok: false, reason: readyError };
-    quiz.publish();
-    this.quizzes.save(quiz);
-    return { ok: true, quiz };
-  }
-
-  public addQuestionToQuiz(quizId: string, input: QuestionInput): CreateQuizResult {
+  // teacherId is optional and appended: ownership is refused here, not in the UI.
+  editQuiz(quizId: string, title: string, passingScore: number, deadline: Date, description?: string, instructions?: string, teacherId?: string): boolean {
     const quiz = this.quizzes.findById(quizId);
-    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
-    const question = this.createQuestion(input);
-    const error = question.validate();
-    if (error !== null) return { ok: false, reason: error };
-    quiz.addQuestion(question);
-    this.quizzes.save(quiz);
-    return { ok: true, quiz };
+    if (!quiz || (teacherId && quiz.getTeacherId() !== teacherId)) return false;
+    if (!quiz.update(title, passingScore, deadline, description, instructions)) return false;
+    this.quizzes.save(quizId, quiz);
+    return true;
   }
 
-  public editQuiz(quizId: string, title: string, timeLimit: number, passingScore: number): CreateQuizResult {
+  addQuestionToQuiz(quizId: string, question: Question, teacherId?: string): boolean {
     const quiz = this.quizzes.findById(quizId);
-    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
-    const error = quiz.updateDetails(title, timeLimit, passingScore);
-    if (error !== null) return { ok: false, reason: error };
-    this.quizzes.save(quiz);
-    return { ok: true, quiz };
+    if (!quiz || (teacherId && quiz.getTeacherId() !== teacherId) || !quiz.addQuestion(question)) return false;
+    this.quizzes.save(quizId, quiz);
+    return true;
   }
 
-  public removeQuestionFromQuiz(quizId: string, questionId: string): CreateQuizResult {
+  removeQuestionFromQuiz(quizId: string, questionId: string, teacherId?: string): boolean {
     const quiz = this.quizzes.findById(quizId);
-    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
-    const error = quiz.removeQuestion(questionId);
-    if (error !== null) return { ok: false, reason: error };
-    this.quizzes.save(quiz);
-    return { ok: true, quiz };
+    if (!quiz || (teacherId && quiz.getTeacherId() !== teacherId) || !quiz.removeQuestion(questionId)) return false;
+    this.quizzes.save(quizId, quiz);
+    return true;
   }
 
-  public publishQuiz(quizId: string): CreateQuizResult {
+  publishQuiz(quizId: string, teacherId?: string): boolean {
     const quiz = this.quizzes.findById(quizId);
-    if (quiz === undefined) return { ok: false, reason: "Quiz not found" };
-    const readyError = quiz.validateReady();
-    if (readyError !== null) return { ok: false, reason: readyError };
-    quiz.publish();
-    this.quizzes.save(quiz);
-    return { ok: true, quiz };
+    if (!quiz || (teacherId && quiz.getTeacherId() !== teacherId) || !quiz.publish()) return false;
+    this.quizzes.save(quizId, quiz);
+    return true;
   }
-
-  public getAllQuizzes(): Quiz[] {
-    return this.quizzes.findAll();
-  }
-}
-
-function maxNumericSuffix(ids: string[]): number {
-  let max = 0;
-  for (const id of ids) {
-    const match = /(\d+)$/.exec(id);
-    if (match) max = Math.max(max, Number(match[1]));
-  }
-  return max;
 }

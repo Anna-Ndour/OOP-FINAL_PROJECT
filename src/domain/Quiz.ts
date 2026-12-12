@@ -1,117 +1,71 @@
-import type { Identifiable } from "./Identifiable";
 import type { Question } from "./Question";
 
-export class Quiz implements Identifiable {
-  private readonly id: string;
-  private readonly teacherId: string;
+export class Quiz {
+  private id: string;
+  private teacherId: string;
   private title: string;
-  private timeLimit: number;
+  // Added (optional, appended after the original parameters): the product brief
+  // requires a description and instructions on every quiz. Existing calls keep working.
+  private description: string;
+  private instructions: string;
   private passingScore: number;
-  private readonly questions: Question[];
+  private timeLimitMinutes: number | undefined;
+  private deadline: Date;
   private published: boolean;
-
-  public constructor(id: string, teacherId: string, title: string, timeLimit: number, passingScore: number) {
-    if (!id.trim() || !teacherId.trim() || !title.trim()) {
-      throw new Error("Quiz ID, teacher ID, and title are required.");
-    }
+  private questions: Question[];
+  constructor(id: string, teacherId: string, title: string, passingScore: number, deadline: Date, timeLimitMinutes?: number, description = '', instructions = '') {
     this.id = id;
     this.teacherId = teacherId;
     this.title = title;
-    this.timeLimit = timeLimit;
+    this.description = description;
+    this.instructions = instructions;
     this.passingScore = passingScore;
+    this.deadline = deadline;
+    this.timeLimitMinutes = timeLimitMinutes;
+    this.published = false;
     this.questions = [];
-    this.published = false;
   }
-
-  public getId(): string {
-    return this.id;
+  getId(): string { return this.id; }
+  getTitle(): string { return this.title; }
+  getDescription(): string { return this.description; }
+  getInstructions(): string { return this.instructions; }
+  getPassingScore(): number { return this.passingScore; }
+  getDeadline(): Date { return this.deadline; }
+  isPublished(): boolean { return this.published; }
+  getQuestions(): Question[] { return [...this.questions]; }
+  getTeacherId(): string { return this.teacherId; }
+  getTimeLimitMinutes(): number | undefined { return this.timeLimitMinutes; }
+  getTotalPoints(): number {
+    return this.questions.reduce((sum, q) => sum + q.getPoints(), 0);
   }
-
-  public getTeacherId(): string {
-    return this.teacherId;
-  }
-
-  public getTitle(): string {
-    return this.title;
-  }
-
-  public getTimeLimit(): number {
-    return this.timeLimit;
-  }
-
-  public getPassingScore(): number {
-    return this.passingScore;
-  }
-
-  public setTimer(timeLimit: number): void {
-    if (timeLimit >= 0) this.timeLimit = timeLimit;
-  }
-
-  public addQuestion(question: Question): void {
-    this.questions.push(question);
-  }
-
-  public updateDetails(title: string, timeLimit: number, passingScore: number): string | null {
-    if (title.trim().length === 0) return "Quiz title cannot be empty";
-    if (!Number.isFinite(timeLimit) || timeLimit < 0) return "Time limit cannot be negative";
-    if (!Number.isFinite(passingScore) || passingScore < 0 || passingScore > this.getTotalPoints()) {
-      return "Passing score must be between 0 and total points";
-    }
-    this.title = title.trim();
-    this.timeLimit = timeLimit;
+  update(title: string, passingScore: number, deadline: Date, description?: string, instructions?: string): boolean {
+    if (this.published || title.trim() === "" || passingScore < 0) return false;
+    this.title = title;
+    if (description !== undefined) this.description = description;
+    if (instructions !== undefined) this.instructions = instructions;
     this.passingScore = passingScore;
-    return null;
+    this.deadline = deadline;
+    return true;
   }
-
-  public removeQuestion(questionId: string): string | null {
-    const index = this.questions.findIndex((question) => question.getId() === questionId);
-    if (index === -1) return "Question not found";
-    if (this.questions.length <= 1) return "A quiz must have at least 1 question";
-    const remainingPoints = this.getTotalPoints() - this.questions[index].getPoints();
-    if (this.passingScore > remainingPoints) {
-      return "Cannot remove question: passing score exceeds remaining total points";
-    }
-    this.questions.splice(index, 1);
-    return null;
+  addQuestion(question: Question): boolean {
+    const duplicate = this.questions.some((q) => q.getId() === question.getId());
+    if (this.published || duplicate || !question.validate()) return false;
+    this.questions.push(question);
+    return true;
   }
-
-  public getQuestions(): Question[] {
-    return [...this.questions];
+  removeQuestion(questionId: string): boolean {
+    if (this.published) return false;
+    const before = this.questions.length;
+    this.questions = this.questions.filter((q) => q.getId() !== questionId);
+    return this.questions.length < before;
   }
-
-  public getQuestion(questionId: string): Question | undefined {
-    return this.questions.find((question) => question.getId() === questionId);
-  }
-
-  public getTotalPoints(): number {
-    return this.questions.reduce((sum, question) => sum + question.getPoints(), 0);
-  }
-
-  public publish(): void {
+  publish(): boolean {
+    if (this.title.trim() === "" || this.questions.length === 0) return false;
+    if (this.passingScore < 0 || this.passingScore > this.getTotalPoints()) return false;
     this.published = true;
+    return true;
   }
-
-  public unpublish(): void {
-    this.published = false;
-  }
-
-  public isPublished(): boolean {
-    return this.published;
-  }
-
-  public getDeadline(startDate: Date): Date {
-    const minutes = this.timeLimit;
-    return minutes > 0
-      ? new Date(startDate.getTime() + minutes * 60 * 1000)
-      : new Date(startDate.getTime() + 365 * 24 * 60 * 60 * 1000);
-  }
-
-  public validateReady(): string | null {
-    if (this.title.trim().length === 0) return "Quiz title cannot be empty";
-    if (this.questions.length < 1) return "A quiz must have at least 1 question";
-    if (this.passingScore < 0 || this.passingScore > this.getTotalPoints()) {
-      return "Passing score must be between 0 and total points";
-    }
-    return null;
+  isAvailable(now: Date): boolean {
+    return this.published && now < this.deadline;
   }
 }

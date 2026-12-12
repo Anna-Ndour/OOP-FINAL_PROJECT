@@ -1,98 +1,72 @@
 # Use cases
 
-Three areas, one per member, at least two use cases each. The actors are **Teacher** and **Student**.
+Three areas, one per member. Actors: **Teacher** and **Student**.
 
-## Member 1 — Quiz management
+Use-case diagram images are kept as-is from the repository:
+
+- `docs/assets/uc-quiz-management.png` (Member 1)
+- `docs/assets/quiz-assessment.png` (Member 2)
+- `docs/assets/uc-grading-results.png` (Member 3)
+
+## Member 1 — Quiz management (Anna Ndour)
 
 ![Quiz management use-case diagram](assets/uc-quiz-management.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
-| Create quiz | `CreateQuizScreen` | `docs/sequence-diagrams.md` (Section 1) |
-| Add question | `CreateQuizScreen` and `ManageQuizScreen` | — |
-| Edit quiz | `ManageQuizScreen` | — |
-| Remove question | `ManageQuizScreen` | — |
-| Publish quiz | `CreateQuizScreen` and `ManageQuizScreen` | — |
+| Create quiz | Create quiz screen | sequence-diagrams.md §1 |
+| Add question | Create / Manage screens | — |
+| Edit quiz | Manage screen | — |
+| Remove question | Manage screen | — |
+| Publish quiz | Create / Manage screens | — |
 
 **Create quiz**
 
 | | |
 |---|---|
 | **Primary actor** | Teacher |
-| **Preconditions** | The teacher is on the Create quiz screen |
-| **Main success scenario** | 1. The teacher enters a title, a time limit and a passing score. 2. The teacher adds one or more questions with points and, for auto-graded kinds, a correct answer. 3. The system validates each question and the quiz. 4. The system saves and publishes the quiz |
-| **Extensions** | **2a.** A question is invalid (empty prompt, points ≤ 0, MCQ with < 2 choices or no valid correct answer): a message is shown. **3a.** No question or passing score above total: a message is shown |
-| **Postconditions** | The quiz is stored, published and available to students |
+| **Preconditions** | The teacher is signed in |
+| **Main success scenario** | 1. Teacher enters title, passing score, deadline (and optional time limit). 2. System creates the quiz. 3. Teacher adds one or more valid questions. 4. Teacher publishes. |
+| **Extensions** | **2a.** Empty title / negative score / id already used → refusal message. **3a.** Invalid question (empty prompt, points ≤ 0, MCQ with &lt; 2 options or ≠ 1 correct) → refusal. **4a.** No question or passing score out of range → publication refused. |
+| **Postconditions** | Published quiz is available to students. |
 
-Source of the `usecase-beta` diagram:
-
-```text
-usecase-beta
-direction LR
-actor Teacher
-systemBoundary "Quiz Platform: Quiz Management"
-  Create("Create quiz")
-  AddQ("Add question")
-  Edit("Edit quiz")
-  RemoveQ("Remove question")
-  Publish("Publish quiz")
-end
-Teacher --- Create
-Teacher --- AddQ
-Teacher --- Edit
-Teacher --- RemoveQ
-Teacher --- Publish
-```
-
-## Member 2 — Examination
+## Member 2 — Examination (Nafissatou Dioud)
 
 ![Examination use-case diagram](assets/quiz-assessment.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
-| Take a quiz | `StudentScreen` | `docs/sequence-diagrams.md` (Section 2) |
-| Submit Answers | `StudentScreen` | — |
+| Take a quiz | Student screen | sequence-diagrams.md §2 |
+| Submit answers | Student screen | — |
 
 **Take a quiz**
 
 | | |
 |---|---|
 | **Primary actor** | Student |
-| **Preconditions** | The student has an account and a quiz is published |
-| **Main success scenario** | 1. The student logs in. 2. The system lists published quizzes. 3. The student selects one. 4. The system creates an attempt with a deadline. 5. The student answers the questions |
-| **Extensions** | **2a.** Login refused: message. **3a.** No published quiz: message. **4a.** Quiz unavailable: message |
-| **Postconditions** | An attempt exists with the student's answers |
+| **Preconditions** | Student account exists; at least one published quiz is still before its deadline |
+| **Main success scenario** | 1. Student logs in. 2. System lists available quizzes. 3. Student starts an attempt. 4. Student records answers. |
+| **Extensions** | **1a.** Unknown email → “Account not found”. **3a.** Quiz unavailable or already attempted → attempt refused. |
+| **Postconditions** | An open attempt exists with the student’s answers. |
 
 **Submit answers**
 
 | | |
 |---|---|
 | **Primary actor** | Student |
-| **Preconditions** | An attempt is open and answers exist |
-| **Main success scenario** | 1. The student clicks Submit. 2. The system saves the responses and checks the deadline. 3. Objective answers are graded automatically; written answers stay pending. 4. The attempt is saved and a confirmation is shown |
-| **Extensions** | **2a.** Deadline passed: the system records zero and shows a message |
-| **Postconditions** | The attempt is submitted; the result is released only after the deadline |
+| **Preconditions** | An open attempt exists |
+| **Main success scenario** | 1. Student submits. 2. System checks deadline. 3. MCQ answers are auto-graded; written answers stay pending. |
+| **Extensions** | **2a.** Deadline passed or already submitted → refusal. |
+| **Postconditions** | Attempt is submitted; objective questions are graded. |
 
-```text
-usecase-beta
-direction LR
-actor Student
-systemBoundary "Quiz assessment System"
-  Add1("Take a quiz")
-  Add2("Submit Answers")
-end
-Student --- Add1
-Student --- Add2
-```
-
-## Member 3 — Grading & results
+## Member 3 — Grading & results (Assietou Sy)
 
 ![Grading and results use-case diagram](assets/uc-grading-results.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
-| Grade quiz attempt | `GradingScreen` | `docs/sequence-diagrams.md` (Section 3) |
-| View result | `ResultScreen` | — |
+| Grade quiz attempt | Grading screen | sequence-diagrams.md §3 |
+| View result | Results screen | — |
 
 **Grade quiz attempt**
 
@@ -100,29 +74,16 @@ Student --- Add2
 |---|---|
 | **Primary actor** | Teacher |
 | **Preconditions** | A submitted attempt exists |
-| **Main success scenario** | 1. The teacher selects an attempt. 2. The system finds the attempt and quiz and checks ownership. 3. Objective answers are auto-graded once. 4. The teacher enters marks for written answers. 5. The system saves, computes the total and shows the status |
-| **Extensions** | **2a.** Attempt or quiz missing: message. **3a.** Wrong teacher: refusal. **4a.** Mark outside 0…maximum or already graded: refusal |
-| **Postconditions** | The attempt has its final score and status |
+| **Main success scenario** | 1. Teacher opens the attempt. 2. System verifies ownership. 3. Teacher enters marks for written answers. 4. System saves and computes final score when complete. |
+| **Extensions** | **2a.** Wrong teacher → refusal. **3a.** Mark outside 0…max or already graded → refusal. |
+| **Postconditions** | Written answers are graded; final score available when every response is graded. |
 
 **View result**
 
 | | |
 |---|---|
 | **Primary actor** | Student |
-| **Preconditions** | The student has a submitted attempt and the deadline has passed |
-| **Main success scenario** | 1. The student selects an attempt. 2. The system checks ownership and the deadline. 3. The system shows the score and status |
-| **Extensions** | **2a.** Attempt missing, not owned, or deadline not passed: a message is shown |
-| **Postconditions** | Nothing changes in the system |
-
-```text
-usecase-beta
-direction LR
-actor Teacher
-actor Student
-systemBoundary "Quiz Platform: Grading & Results"
-  Grade("Grade quiz attempt")
-  View("View result")
-end
-Teacher --- Grade
-Student --- View
-```
+| **Preconditions** | Student has a submitted attempt |
+| **Main success scenario** | 1. Student opens My results. 2. System shows score if fully graded, otherwise “Awaiting full grade”. |
+| **Extensions** | — |
+| **Postconditions** | Nothing changes in the system. |

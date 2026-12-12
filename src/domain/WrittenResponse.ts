@@ -1,15 +1,10 @@
-import { StudentResponse } from "./StudentResponse";
+import { studentResponse } from "./studentResponse";
 
-export class WrittenResponse extends StudentResponse {
-  public constructor(id: string, questionId: string, answer: string) {
-    super(id, questionId, answer);
+export class writtenResponse extends studentResponse {
+  private answerText: string;
+  constructor(questionId: string, answerText: string) {
+    super(questionId);
+    this.answerText = answerText;
   }
-
-  public getWrittenAnswer(): string {
-    return this.getResponseText();
-  }
-
-  protected getKind(): "text" | "written" {
-    return "written";
-  }
+  getAnswerText(): string { return this.answerText; }
 }

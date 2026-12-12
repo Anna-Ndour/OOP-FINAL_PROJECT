@@ -1,163 +1,202 @@
 # Sequence diagrams
 
-One diagram per member, each for a different use case from that member's use-case diagram. Every message is a real method of the integrated code.
-
-## 1. Create quiz — owner: Member 1
-
-**Use case:** Create quiz. **Code:** `QuizService.createQuiz` in `src/services/QuizService.ts`, called by `src/ui/CreateQuizScreen.ts`.
+## 1. Create a quiz (Member 1 — Anna Ndour)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor T as Teacher
     participant UI as screen: CreateQuizScreen
-    participant QS as quizService: QuizService
+    participant S as quizService: QuizService
+    participant R as quizzes: MySQLRepository
     participant Q as question: Question
-    participant QZ as quiz: Quiz
-    participant R as quizzes: Repository
 
-    T->>UI: Enters title, time limit, passing score and questions, clicks "Create quiz"
-    UI->>QS: createQuiz(teacherId, title, timeLimit, passingScore, questionInputs)
-    QS->>QZ: new Quiz(id, teacherId, title, timeLimit, passingScore)
-    loop For each question input
-        QS->>QS: createQuestion(input)
-        QS->>Q: validate()
-        Q-->>QS: null or reason
-        break question invalid
-            QS-->>UI: refused, reason
-            UI-->>T: shows reason
+    T->>UI: Enters title, passing score, deadline and questions
+    UI->>S: createQuiz(id, teacherId, title, passingScore, deadline, timeLimitMinutes)
+    S->>R: findById(id)
+    R-->>S: undefined
+    break ID already used, empty title or negative passing score
+        S-->>UI: undefined
+        UI-->>T: Quiz refused
+    end
+    create participant Qz as quiz: Quiz
+    S->>Qz: new Quiz(id, teacherId, title, passingScore, deadline, timeLimitMinutes)
+    S->>R: save(id, quiz)
+    S-->>UI: quiz
+
+    loop Each question
+        UI->>Q: new MCQQuestion(...) or new writtenQuestion(...)
+        UI->>S: addQuestionToQuiz(id, question)
+        S->>R: findById(id)
+        R-->>S: quiz
+        S->>Qz: addQuestion(question)
+        Qz->>Q: validate()
+        Q-->>Qz: true or false
+        alt Question accepted
+            Qz-->>S: true
+            S->>R: save(id, quiz)
+            S-->>UI: true
+        else Invalid or duplicate question
+            Qz-->>S: false
+            S-->>UI: false
+            UI-->>T: Question refused
         end
-        QS->>QZ: addQuestion(question)
     end
-    QS->>QZ: validateReady()
-    QZ-->>QS: null or reason
-    break quiz invalid
-        QS-->>UI: refused, reason
-        UI-->>T: shows reason
+
+    T->>UI: Clicks "Publish"
+    UI->>S: publishQuiz(id)
+    S->>R: findById(id)
+    R-->>S: quiz
+    S->>Qz: publish()
+    alt At least one question and valid passing score
+        Qz-->>S: true
+        S->>R: save(id, quiz)
+        S-->>UI: true
+        UI-->>T: Quiz published
+    else Rule refused
+        Qz-->>S: false
+        S-->>UI: false
+        UI-->>T: Publication refused
     end
-    QS->>QZ: publish()
-    QS->>R: save(quiz)
-    QS-->>UI: ok, quiz
-    UI-->>T: "Quiz created and published"
 ```
 
-## 2. Take a quiz — owner: Member 2
+**Code:** `QuizService.createQuiz`, `addQuestionToQuiz`, `publishQuiz`.
 
-**Use case:** Take a quiz. **Code:** `StudentQuizService` in `src/services/StudentQuizService.ts`, called by `src/ui/StudentScreen.ts`.
+## 2. Take a quiz (Member 2 — Nafissatou Dioud)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Student
+    actor St as Student
     participant UI as screen: StudentScreen
-    participant Auth as auth: AuthService
+    participant Au as auth: authService
     participant S as quizService: StudentQuizService
-    participant A as attempt: QuizAttempt
+    participant QR as quizzes: MySQLRepository
+    participant AR as attempts: MySQLRepository
     participant Q as question: Question
-    participant R as response: StudentResponse
+    participant R as response: studentResponse
 
-    Student->>UI: Enters email and password, clicks Log in
-    UI->>Auth: authenticate(email, password)
-    break Login refused
-        Auth-->>UI: reason
-        UI-->>Student: "Account not found" or "Access denied"
+    St->>UI: Enters email and clicks "Log in"
+    UI->>Au: authenticate(email)
+    Au-->>UI: user or undefined
+    break Account not found
+        UI-->>St: Account not found
     end
-    UI->>S: getAvailableQuizzes()
-    UI->>S: accessQuiz(quiz)
-    break Quiz not available
-        S-->>UI: "This quiz is not available."
-        UI-->>Student: reason
+    UI->>S: getAvailableQuizzes(now)
+    S->>QR: findAll()
+    QR-->>S: quizzes
+    S-->>UI: available quizzes
+
+    St->>UI: Chooses a quiz
+    UI->>S: startAttempt(attemptId, quizId, studentId, now)
+    S->>QR: findById(quizId)
+    QR-->>S: quiz
+    S->>AR: findAll()
+    AR-->>S: attempts
+    break Quiz not available or already attempted
+        S-->>UI: undefined
+        UI-->>St: Attempt refused
     end
-    UI->>S: createAttempt(studentId, quiz, today)
+    create participant A as attempt: quizAttempt
+    S->>A: new quizAttempt(attemptId, quizId, studentId)
+    S->>AR: save(attemptId, attempt)
     S-->>UI: attempt
-    loop For each question
-        UI->>Q: getOptions()
-        Q-->>UI: choices or empty list
+
+    loop Each answer
+        St->>UI: Answers the question
+        UI->>S: recordAnswer(attemptId, response)
+        S->>AR: findById(attemptId)
+        AR-->>S: attempt
+        S->>A: recordResponse(response)
+        A-->>S: true
+        S->>AR: save(attemptId, attempt)
+        S-->>UI: true
     end
-    Student->>UI: Selects options or types answers, clicks Submit
-    loop For each question
-        UI->>S: createResponse(id, question, answer)
-        S-->>UI: response
+
+    St->>UI: Clicks "Submit"
+    UI->>S: submitAttempt(attemptId, now)
+    S->>AR: findById(attemptId)
+    AR-->>S: attempt
+    S->>QR: findById(quizId)
+    QR-->>S: quiz
+    S->>A: submit(now, deadline)
+    break Deadline passed or already submitted
+        A-->>S: false
+        S-->>UI: false
+        UI-->>St: Submission refused
     end
-    loop For each answer
-        UI->>S: saveAnswer(attempt, response)
-        S->>A: addResponse(response)
+    A-->>S: true
+    loop Each question with an answer
+        S->>A: getResponses()
+        A-->>S: responses
+        S->>Q: grade(response)
+        Q-->>S: points or undefined
+        opt Points returned (MCQ)
+            S->>R: setAwardedPoints(points, maxPoints)
+        end
     end
-    UI->>S: submitQuiz(attempt, answers, today)
-    S->>A: submit(today)
-    break Deadline passed
-        S-->>UI: refused, totalScore = 0
-        UI-->>Student: reason + "Score = 0."
-    end
-    loop For each answer
-        S->>R: getResponse()
-        S->>Q: grade(answer)
-        Q-->>S: AnswerGrade
-        S->>R: applyGrade(AnswerGrade)
-    end
-    S->>A: calculateTotalScore()
-    S-->>UI: ok, totalScore
-    UI-->>Student: "Answers submitted. Result available after the deadline."
+    S->>AR: save(attemptId, attempt)
+    S-->>UI: true
+    UI-->>St: Answers submitted
 ```
 
-## 3. Grade quiz attempt — owner: Member 3
+**Code:** `authService.authenticate`, `StudentQuizService.getAvailableQuizzes`, `startAttempt`, `recordAnswer`, `submitAttempt`.
 
-**Use case:** Grade quiz attempt. **Code:** `GradingService.gradeQuizAttempt` in `src/services/GradingService.ts`, called by `src/ui/GradingScreen.ts`.
+## 3. Grade a quiz attempt (Member 3 — Assietou Sy)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor T as Teacher
-    participant UI as gradingScreen: GradingScreen
-    participant GS as gradingService: GradingService
-    participant AR as attemptRepository: Repository
-    participant QR as quizRepository: Repository
-    participant A as attempt: QuizAttempt
-    participant QZ as quiz: Quiz
-    participant Q as question: Question
-    participant R as response: StudentResponse
+    participant UI as screen: GradingScreen
+    participant S as gradingService: GradingService
+    participant AR as attempts: MySQLRepository
+    participant QR as quizzes: MySQLRepository
+    participant A as attempt: quizAttempt
+    participant Qz as quiz: Quiz
+    participant R as response: studentResponse
 
-    T->>UI: Enters the written grade and clicks "Save written grades"
-    UI->>GS: gradeQuizAttempt(teacherId, attemptId, essayGrades)
-    GS->>AR: findById(attemptId)
-    break Attempt not found
-        GS-->>UI: Throw "Attempt not found."
-        UI-->>T: Display error
-    end
-    GS->>A: getQuizId()
-    GS->>QR: findById(quizId)
-    break Quiz not found
-        GS-->>UI: Throw "Quiz not found."
-        UI-->>T: Display error
-    end
-    GS->>QZ: getTeacherId()
-    break Teacher unauthorized
-        GS-->>UI: Throw "You are not authorized to grade this quiz."
-        UI-->>T: Display refusal
-    end
-    GS->>A: getResponses()
-    loop Each response
-        GS->>R: getQuestionId()
-        GS->>QZ: getQuestion(questionId)
-        GS->>Q: isManuallyGraded()
-        alt Written response pending and a mark was supplied
-            GS->>R: isGraded()
-            GS->>Q: grade(response, manualPoints)
-            Q-->>GS: AnswerGrade
-            GS->>Q: getPoints()
-            Q-->>GS: maximumPoints
-            GS->>R: recordGrade(points, maximumPoints)
-        else Objective response or no mark supplied
-            Note over GS,R: Objective grades were saved after submission no duplicate grading here.
+    T->>UI: Opens the grading screen
+    UI->>S: getSubmittedAttempts()
+    S->>AR: findAll()
+    AR-->>S: attempts
+    S-->>UI: submitted attempts
+
+    loop Each written answer
+        T->>UI: Enters a mark
+        UI->>S: gradeWrittenResponse(attemptId, questionId, teacherId, points)
+        S->>AR: findById(attemptId)
+        AR-->>S: attempt
+        S->>QR: findById(quizId)
+        QR-->>S: quiz
+        S->>Qz: getTeacherId()
+        Qz-->>S: ownerId
+        break Not the teacher of this quiz
+            S-->>UI: false
+            UI-->>T: Grading refused
+        end
+        S->>A: getResponses()
+        A-->>S: responses
+        S->>R: setAwardedPoints(points, maxPoints)
+        alt Valid mark
+            R-->>S: true
+            S->>AR: save(attemptId, attempt)
+            S-->>UI: true
+            UI-->>T: Mark saved
+        else Mark outside 0 to max points
+            R-->>S: false
+            S-->>UI: false
+            UI-->>T: Grading refused
         end
     end
-    GS->>AR: save(attempt)
-    GS->>GS: toResult(attempt, "Teacher grading saved.")
-    GS->>A: getId()
-    GS->>A: calculateTotalScore()
-    GS->>A: getGradingStatus()
-    GS-->>UI: GradeResult
-    UI-->>T: Display status, total score and message
+
+    UI->>S: getFinalScore(attemptId)
+    S->>AR: findById(attemptId)
+    AR-->>S: attempt
+    S->>A: computeScore()
+    A-->>S: total
+    S-->>UI: score or undefined
+    UI-->>T: Final score, or "not fully graded"
 ```
 
-**Fragments used across the three diagrams:** `loop`, `break`, `alt`. Each matches a `for`, an early `return`/`throw` or an `if` in the code.
+**Code:** `GradingService.getSubmittedAttempts`, `gradeWrittenResponse`, `getFinalScore`.

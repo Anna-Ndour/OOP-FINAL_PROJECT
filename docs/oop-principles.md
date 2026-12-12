@@ -1,13 +1,11 @@
-# OOP principles
+# OOP principles (P1–P7)
 
-| # | Principle | Where | Why here |
+| # | Principle | Where in the code | Why |
 |---|---|---|---|
-| **P1** | Encapsulation | All fields are `private`. Rules: `src/domain/Question.ts:21-22`, `src/domain/Quiz.ts:66-76` & `109-116`, `src/domain/QuizAttempt.ts:73-79`, `src/domain/StudentResponse.ts:62-66`, `src/domain/WrittenQuestion.ts:21-23`, `src/services/GradingService.ts:46-48` | The class that owns the data refuses the forbidden action. A screen cannot set points, awarded marks or remove the last question. |
-| **P2** | Inheritance | `src/domain/Question.ts:15` → `MCQQuestion.ts:4`, `TrueFalseQuestion.ts:4`, `ShortAnswerQuestion.ts:4`, `WrittenQuestion.ts:4`; `src/domain/User.ts:5` → `Student.ts:3`, `Teacher.ts:3`; `src/domain/StudentResponse.ts:12` → `TextResponse.ts:3`, `WrittenResponse.ts:3` | Real “is-a” kinds. The parent holds shared fields and rules; each child overrides only what differs. |
-| **P3** | Polymorphism | `src/services/StudentQuizService.ts:72-73` (`question.grade(...)` and `response.applyGrade(...)`), `src/services/GradingService.ts:30,55-56`, `src/ui/StudentScreen.ts:85` (`question.getOptions()`), `src/app.ts:50` (`question.toRecord()`) | One call on mixed questions or responses; no `instanceof`, no `if` on the type. A new question kind is one new class. |
-| **P4** | Abstraction | Abstract classes `Question.ts:15`, `StudentResponse.ts:12`, `User.ts:5`. Interfaces with 2+ implementations: `Repository.ts:3` implemented by `InMemoryRepository.ts:4` and `LocalStorageRepository.ts:5`; `Identifiable.ts:1` implemented by `Question`, `User`, `Quiz`, `QuizAttempt`, `StudentResponse` | A bare “question” cannot exist; `Repository<T>` hides whether data lives in memory or `localStorage`. |
-| **P5** | Relationships | `Quiz.questions` (`Quiz.ts:10`), `QuizAttempt.responses` (`QuizAttempt.ts:14`), `GradingService` repositories (`GradingService.ts:9-10`) | A quiz **has** questions and an attempt **has** responses — has-a, not is-a. |
-| **P6** | Generics | `Repository.ts:3`, `InMemoryRepository.ts:4`, `LocalStorageRepository.ts:5`, used with `User`, `Quiz` and `QuizAttempt` in `src/app.ts:132-138` | One generic interface and two generic implementations for three entity types; the compiler still knows what `findById` returns. |
-| **P7** | Collections | `InMemoryRepository.ts:5,8` & `LocalStorageRepository.ts:9,19`: `Map<string, T>`; `StudentScreen.ts:9,16`: `Map<string, string>` | Lookup by id is direct and ids cannot appear twice; answers are looked up by question id while answering. |
-
-All fields are written out and assigned in full constructors — no parameter properties.
+| **P1** | Encapsulation | `Quiz.publish()`, `Quiz.addQuestion()`, `quizAttempt.submit()`, `studentResponse.setAwardedPoints()`, `MCQQuestion.validate()` | Fields are private/protected. Rules (published quiz cannot change, deadline, points range, one correct MCQ option) are enforced inside the class that owns the data. |
+| **P2** | Inheritance | `Teacher` / `Student` extend `User`; `MCQQuestion` / `writtenQuestion` extend `Question`; `MCQResponse` / `writtenResponse` extend `studentResponse` | Real “is-a” relationships. Each child overrides behaviour (`getRole`, `grade`, `isAutoGraded`, `validate`). |
+| **P3** | Polymorphism | `StudentQuizService.submitAttempt` calls `question.grade(response)` on a list of mixed `Question` objects | No `if` on type and no `instanceof` at the call site. Each concrete question answers in its own way (MCQ returns points, written returns `undefined`). |
+| **P4** | Abstraction | Abstract class `User`, `Question`, `studentResponse`; interfaces `Repository<T>`, `Gradable<T>` | Abstract classes force subclasses to implement role/grading behaviour. Interfaces hide the concrete storage and the grading algorithm from the services. |
+| **P5** | Relationships | `Quiz` *-- `Question` (composition); `MCQQuestion` *-- `answerOption`; `quizAttempt` *-- `studentResponse`; association `quizAttempt` → `Quiz` / `Student` | Composition for ownership; association by id for attempts that reference a quiz and a student. |
+| **P6** | Generics | `Repository<T>`, `MySQLRepository<T>`, `Gradable<T>` used with `Quiz`, `quizAttempt`, `MCQResponse`, `writtenResponse` | Same repository code works for quizzes and for attempts; Gradable is specialised per response type. |
+| **P7** | Collections | `Map<string, User>` in `authService`; `Map<string, T>` in `MySQLRepository` | Lookup by email / id is O(1) and clearer than scanning an array. |
