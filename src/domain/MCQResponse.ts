@@ -1,15 +1,10 @@
-import { StudentResponse } from "./StudentResponse";
+import { studentResponse } from "./studentResponse";
 
-export class MCQResponse extends StudentResponse {
-  private readonly selectedOptionId: string;
-
-  public constructor(id: string, questionId: string, selectedOptionId: string) {
-    super(id, questionId, selectedOptionId);
-    if (!selectedOptionId.trim()) throw new Error("An option must be selected.");
+export class MCQResponse extends studentResponse {
+  private selectedOptionId: string;
+  constructor(questionId: string, selectedOptionId: string) {
+    super(questionId);
     this.selectedOptionId = selectedOptionId;
   }
-
-  public getSelectedOptionId(): string {
-    return this.selectedOptionId;
-  }
+  getSelectedOptionId(): string { return this.selectedOptionId; }
 }

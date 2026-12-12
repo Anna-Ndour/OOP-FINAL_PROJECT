@@ -1,74 +1,39 @@
-import type { Identifiable } from "./Identifiable";
-import type { StudentResponse } from "./StudentResponse";
-import type { GradingStatus } from "./GradingStatus";
-import { MCQResponse } from "./MCQResponse";
-import { WrittenResponse } from "./WrittenResponse";
+import type { studentResponse } from "./studentResponse";
 
-export class QuizAttempt implements Identifiable {
-  private readonly id: string;
-  private readonly quizId: string;
-  private readonly studentId: string;
-  private readonly responses: StudentResponse[];
-
-  public constructor(
-    id: string,
-    quizId: string,
-    studentId: string,
-    responses: StudentResponse[]
-  ) {
-    if (!id.trim() || !quizId.trim() || !studentId.trim()) {
-      throw new Error("Attempt, quiz, and student IDs are required.");
-    }
+export class quizAttempt {
+  private id: string;
+  private quizId: string;
+  private studentId: string;
+  private submitted: boolean;
+  private submittedAt: Date | undefined;
+  private responses: studentResponse[];
+  constructor(id: string, quizId: string, studentId: string) {
     this.id = id;
     this.quizId = quizId;
     this.studentId = studentId;
-    this.responses = responses;
+    this.submitted = false;
+    this.submittedAt = undefined;
+    this.responses = [];
   }
-
-  public getId(): string {
-    return this.id;
+  getId(): string { return this.id; }
+  getQuizId(): string { return this.quizId; }
+  getStudentId(): string { return this.studentId; }
+  isSubmitted(): boolean { return this.submitted; }
+  getSubmittedAt(): Date | undefined { return this.submittedAt; }
+  getResponses(): studentResponse[] { return [...this.responses]; }
+  recordResponse(response: studentResponse): boolean {
+    if (this.submitted) return false;
+    this.responses = this.responses.filter((r) => r.getQuestionId() !== response.getQuestionId());
+    this.responses.push(response);
+    return true;
   }
-
-  public getQuizId(): string {
-    return this.quizId;
+  submit(now: Date, deadline: Date): boolean {
+    if (this.submitted || now > deadline) return false;
+    this.submitted = true;
+    this.submittedAt = now;
+    return true;
   }
-
-  // Alias used by Member 2's StudentQuizService (getQuizID).
-  public getQuizID(): string {
-    return this.quizId;
-  }
-
-  public getStudentId(): string {
-    return this.studentId;
-  }
-
-  // Alias used by Member 2's StudentQuizService (getStudentID).
-  public getStudentID(): string {
-    return this.studentId;
-  }
-
-  public getResponses(): StudentResponse[] {
-    return [...this.responses];
-  }
-
-  public calculateTotalScore(): number {
+  computeScore(): number {
     return this.responses.reduce((sum, r) => sum + (r.getAwardedPoints() ?? 0), 0);
-  }
-
-  public isFullyGraded(): boolean {
-    return this.responses.every((r) => r.getGradingStatus() === "GRADED");
-  }
-
-  public getGradingStatus(): GradingStatus {
-    const count = this.responses.filter((r) => r.getGradingStatus() === "GRADED").length;
-    if (count === 0) return "PENDING";
-    return count === this.responses.length ? "GRADED" : "PARTIALLY_GRADED";
-  }
-
-  public static createDemoAttempt(quizId: string): QuizAttempt {
-    const objective = new MCQResponse("r-1", "q-1", "JavaScript");
-    objective.recordGrade(5, 5); // represents automatic grading at submission time
-    const written = new WrittenResponse("r-2", "q-2", "An API allows software systems to communicate.");
-    return new QuizAttempt("attempt-001", quizId, "student-001", [objective, written]);
   }
 }

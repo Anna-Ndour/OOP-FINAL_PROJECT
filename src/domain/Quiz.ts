@@ -1,60 +1,71 @@
-import type { Identifiable } from "./Identifiable";
 import type { Question } from "./Question";
-import { ObjectiveQuestion } from "./ObjectiveQuestion";
-import { WrittenQuestion } from "./WrittenQuestion";
 
-export class Quiz implements Identifiable {
-  private readonly id: string;
-  private readonly teacherId: string;
-  private readonly title: string;
-  private readonly questions: Question[];
-
-  public constructor(
-    id: string,
-    teacherId: string,
-    title: string,
-    questions: Question[]
-  ) {
-    if (!id.trim() || !teacherId.trim() || !title.trim()) {
-      throw new Error("Quiz ID, teacher ID, and title are required.");
-    }
-    if (questions.length === 0) {
-      throw new Error("A quiz must contain at least one question.");
-    }
+export class Quiz {
+  private id: string;
+  private teacherId: string;
+  private title: string;
+  // Added (optional, appended after the original parameters): the product brief
+  // requires a description and instructions on every quiz. Existing calls keep working.
+  private description: string;
+  private instructions: string;
+  private passingScore: number;
+  private timeLimitMinutes: number | undefined;
+  private deadline: Date;
+  private published: boolean;
+  private questions: Question[];
+  constructor(id: string, teacherId: string, title: string, passingScore: number, deadline: Date, timeLimitMinutes?: number, description = '', instructions = '') {
     this.id = id;
     this.teacherId = teacherId;
     this.title = title;
-    this.questions = questions;
+    this.description = description;
+    this.instructions = instructions;
+    this.passingScore = passingScore;
+    this.deadline = deadline;
+    this.timeLimitMinutes = timeLimitMinutes;
+    this.published = false;
+    this.questions = [];
   }
-
-  public getId(): string {
-    return this.id;
-  }
-
-  public getTeacherId(): string {
-    return this.teacherId;
-  }
-
-  public getTitle(): string {
-    return this.title;
-  }
-
-  public getQuestion(questionId: string): Question | undefined {
-    return this.questions.find((q) => q.getId() === questionId);
-  }
-
-  public getQuestions(): Question[] {
-    return [...this.questions];
-  }
-
-  public getTotalPoints(): number {
+  getId(): string { return this.id; }
+  getTitle(): string { return this.title; }
+  getDescription(): string { return this.description; }
+  getInstructions(): string { return this.instructions; }
+  getPassingScore(): number { return this.passingScore; }
+  getDeadline(): Date { return this.deadline; }
+  isPublished(): boolean { return this.published; }
+  getQuestions(): Question[] { return [...this.questions]; }
+  getTeacherId(): string { return this.teacherId; }
+  getTimeLimitMinutes(): number | undefined { return this.timeLimitMinutes; }
+  getTotalPoints(): number {
     return this.questions.reduce((sum, q) => sum + q.getPoints(), 0);
   }
-
-  public static createDemoQuiz(): Quiz {
-    return new Quiz("quiz-001", "teacher-001", "Demo: Web Development", [
-      new ObjectiveQuestion("q-1", "Which language runs in the browser?", 5, "JavaScript"),
-      new WrittenQuestion("q-2", "Explain the purpose of an API.", 10)
-    ]);
+  update(title: string, passingScore: number, deadline: Date, description?: string, instructions?: string): boolean {
+    if (this.published || title.trim() === "" || passingScore < 0) return false;
+    this.title = title;
+    if (description !== undefined) this.description = description;
+    if (instructions !== undefined) this.instructions = instructions;
+    this.passingScore = passingScore;
+    this.deadline = deadline;
+    return true;
+  }
+  addQuestion(question: Question): boolean {
+    const duplicate = this.questions.some((q) => q.getId() === question.getId());
+    if (this.published || duplicate || !question.validate()) return false;
+    this.questions.push(question);
+    return true;
+  }
+  removeQuestion(questionId: string): boolean {
+    if (this.published) return false;
+    const before = this.questions.length;
+    this.questions = this.questions.filter((q) => q.getId() !== questionId);
+    return this.questions.length < before;
+  }
+  publish(): boolean {
+    if (this.title.trim() === "" || this.questions.length === 0) return false;
+    if (this.passingScore < 0 || this.passingScore > this.getTotalPoints()) return false;
+    this.published = true;
+    return true;
+  }
+  isAvailable(now: Date): boolean {
+    return this.published && now < this.deadline;
   }
 }

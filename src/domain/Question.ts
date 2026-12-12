@@ -1,36 +1,22 @@
-import type { Identifiable } from "./Identifiable";
-import type { StudentResponse } from "./StudentResponse";
+import type { studentResponse } from "./studentResponse";
 
-export abstract class Question implements Identifiable {
-  private readonly id: string;
-  private readonly prompt: string;
-  private readonly points: number;
-
-  protected constructor(id: string, prompt: string, points: number) {
-    if (!id.trim() || !prompt.trim()) {
-      throw new Error("Question ID and prompt are required.");
-    }
-    if (!Number.isFinite(points) || points <= 0) {
-      throw new Error("Question points must be greater than zero.");
-    }
+export abstract class Question {
+  protected id: string;
+  protected prompt: string;
+  protected points: number;
+  protected format: string;
+  constructor(id: string, prompt: string, points: number, format: string) {
     this.id = id;
     this.prompt = prompt;
     this.points = points;
+    this.format = format;
   }
-
-  public getId(): string {
-    return this.id;
-  }
-
-  public getPrompt(): string {
-    return this.prompt;
-  }
-
-  public getPoints(): number {
-    return this.points;
-  }
-
-  public abstract isManuallyGraded(): boolean;
-
-  public abstract grade(response: StudentResponse, manualPoints?: number): number | null;
+  getId(): string { return this.id; }
+  getPrompt(): string { return this.prompt; }
+  getPoints(): number { return this.points; }
+  getFormat(): string { return this.format; }
+  validate(): boolean { return this.prompt.trim() !== "" && this.points > 0; }
+  abstract isAutoGraded(): boolean;
+  // Chaque sous-classe corrige à sa façon : pas besoin de instanceof.
+  abstract grade(response: studentResponse): number | undefined;
 }
