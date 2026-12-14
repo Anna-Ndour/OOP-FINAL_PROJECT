@@ -6,7 +6,7 @@ List submitted attempts, grade written answers (ownership and range checks), com
 
 ## Use-case diagram
 
-![Grading and results](assets/uc-grading-results.png)
+![Grading and results](uc-grading-results.png)
 
 (Image kept as-is from the repository.)
 

@@ -6,7 +6,7 @@ Log in, list available quizzes, start an attempt, record answers, submit.
 
 ## Use-case diagram
 
-![Examination](assets/quiz-assessment.png)
+![Examination](quiz-assessment.png)
 
 (Image kept as-is from the repository.)
 

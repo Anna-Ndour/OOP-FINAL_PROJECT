@@ -6,7 +6,7 @@ Create, edit, add/remove questions, validate and publish quizzes.
 
 ## Use-case diagram
 
-![Quiz management](assets/uc-quiz-management.png)
+![Quiz management](uc-quiz-management.png)
 
 (Image kept as-is from the repository.)
 

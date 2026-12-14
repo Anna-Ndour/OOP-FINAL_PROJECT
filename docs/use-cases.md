@@ -4,13 +4,13 @@ Three areas, one per member. Actors: **Teacher** and **Student**.
 
 Use-case diagram images are kept as-is from the repository:
 
-- `docs/assets/uc-quiz-management.png` (Member 1)
-- `docs/assets/quiz-assessment.png` (Member 2)
-- `docs/assets/uc-grading-results.png` (Member 3)
+- `docs/uc-quiz-management.png` (Member 1)
+- `docs/quiz-assessment.png` (Member 2)
+- `docs/uc-grading-results.png` (Member 3)
 
 ## Member 1 — Quiz management (Anna Ndour)
 
-![Quiz management use-case diagram](assets/uc-quiz-management.png)
+![Quiz management use-case diagram](uc-quiz-management.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
@@ -32,7 +32,7 @@ Use-case diagram images are kept as-is from the repository:
 
 ## Member 2 — Examination (Nafissatou Dioud)
 
-![Examination use-case diagram](assets/quiz-assessment.png)
+![Examination use-case diagram](quiz-assessment.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
@@ -61,7 +61,7 @@ Use-case diagram images are kept as-is from the repository:
 
 ## Member 3 — Grading & results (Assietou Sy)
 
-![Grading and results use-case diagram](assets/uc-grading-results.png)
+![Grading and results use-case diagram](uc-grading-results.png)
 
 | Use case | Where in the UI | Sequence diagram |
 |---|---|---|
