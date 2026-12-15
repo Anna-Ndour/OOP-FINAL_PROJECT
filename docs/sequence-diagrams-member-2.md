@@ -2,7 +2,7 @@
 
 Extracted from the integrated project's docs/sequence-diagrams.md.
 
-## 2. Take a quiz (Member 2 — Nafissatou Dioud)
+## 2. Take a quiz (Member 2 — Nafissatou Diouf)
 
 ```mermaid
 sequenceDiagram
