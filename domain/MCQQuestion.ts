@@ -19,4 +19,8 @@ export class MCQQuestion extends Question implements Gradable<MCQResponse> {
     const chosen = this.options.find((o) => o.getId() === response.getSelectedOptionId());
     return chosen?.isCorrectOption() ? this.points : 0;
   }
+  //R4: Correct answers are visible only after the deadline (Quiz checks the deadline)
+  getCorrectAnswer(): string | undefined {
+    return this.options.find((o) => o.isCorrectOption())?.getId();
+  }
 }

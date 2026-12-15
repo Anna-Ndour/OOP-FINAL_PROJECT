@@ -11,6 +11,8 @@ export class writtenQuestion extends Question implements Gradable<writtenRespons
   getRubric(): string { return this.rubric; }
   validate(): boolean { return super.validate() && this.rubric.trim() !== ""; }
   isAutoGraded(): boolean { return false; }
-  // Pas de note automatique : le professeur corrige.
+  // No automatic mark: the teacher corrects (R3).
   grade(_response: writtenResponse): number | undefined { return undefined; }
+  //R4: Correct answers are visible only after the deadline
+  getCorrectAnswer(): string | undefined { return undefined; }
 }

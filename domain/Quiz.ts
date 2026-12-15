@@ -65,7 +65,18 @@ export class Quiz {
     this.published = true;
     return true;
   }
+  //R1: The submission of quizzes before the deadline is mandatory
   isAvailable(now: Date): boolean {
     return this.published && now < this.deadline;
+  }
+  //R4: Correct answers are visible only after the deadline
+  revealCorrectAnswers(now: Date): string[] | undefined {
+    if (now < this.deadline) return undefined; //R4: refused before deadline
+    const answers: string[] = [];
+    for (const question of this.questions) {
+      const correct = question.getCorrectAnswer();
+      if (correct !== undefined) answers.push(correct);
+    }
+    return answers;
   }
 }

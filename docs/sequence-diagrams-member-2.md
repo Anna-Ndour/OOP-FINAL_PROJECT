@@ -2,7 +2,7 @@
 
 Extracted from the integrated project's docs/sequence-diagrams.md.
 
-## 2. Take a quiz (Member 2 — Nafissatou Diouf)
+## 2. Take a quiz (Member 2 — Nafissatou Dioud)
 
 ```mermaid
 sequenceDiagram
@@ -76,9 +76,19 @@ sequenceDiagram
         end
     end
     S->>AR: save(attemptId, attempt)
+    opt After the deadline
+        S->>S: giveZeroToMissingSubmissions(quiz, students, attempts, now)
+    end
     S-->>UI: true
     UI-->>St: Answers submitted
+    opt After the deadline
+        UI->>S: revealCorrectAnswers(now)
+        S->>S: revealCorrectAnswers(quiz, now)
+        S-->>UI: correct answers or undefined
+    end
 ```
 
-**Code:** `authService.authenticate`, `StudentQuizService.getAvailableQuizzes`, `startAttempt`, `recordAnswer`, `submitAttempt`.
+**Code:** `authService.authenticate`, `StudentQuizService.getAvailableQuizzes`, `startAttempt`, `recordAnswer`, `submitAttempt`, `giveZeroToMissingSubmissions`, `revealCorrectAnswers`.
+
+**Rules shown here:** R1 (`submit`), R2 (`grade` + `setAwardedPoints`), R3 (`writtenQuestion.grade` returns `undefined`), R4 (`revealCorrectAnswers` after the deadline), R5 (`giveZeroToMissingSubmissions` after the deadline).
 

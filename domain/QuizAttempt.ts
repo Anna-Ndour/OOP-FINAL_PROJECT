@@ -22,11 +22,13 @@ export class quizAttempt {
   getSubmittedAt(): Date | undefined { return this.submittedAt; }
   getResponses(): studentResponse[] { return [...this.responses]; }
   recordResponse(response: studentResponse): boolean {
+    //R1: The submission of quizzes before the deadline is mandatory
     if (this.submitted) return false;
     this.responses = this.responses.filter((r) => r.getQuestionId() !== response.getQuestionId());
     this.responses.push(response);
     return true;
   }
+  //R1: The submission of quizzes before the deadline is mandatory
   submit(now: Date, deadline: Date): boolean {
     if (this.submitted || now > deadline) return false;
     this.submitted = true;

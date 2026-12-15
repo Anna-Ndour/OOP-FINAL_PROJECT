@@ -17,6 +17,8 @@ export abstract class Question {
   getFormat(): string { return this.format; }
   validate(): boolean { return this.prompt.trim() !== "" && this.points > 0; }
   abstract isAutoGraded(): boolean;
-  // Chaque sous-classe corrige à sa façon : pas besoin de instanceof.
+  // Each subclass answers in its own way: no instanceof needed.
   abstract grade(response: studentResponse): number | undefined;
+  //R4: Correct answers are visible only after the deadline
+  abstract getCorrectAnswer(): string | undefined;
 }
