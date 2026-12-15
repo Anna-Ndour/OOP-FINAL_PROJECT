@@ -123,7 +123,7 @@ Source: `Member1/docs/Member_1-OOPwork.md` (Git history) / `Member_1-OOPwork.md`
 | R4 | An MCQ must have at least 2 choices and exactly 1 valid correct answer |
 | R5 | A teacher can choose an optional time limit; when `timeLimit` reaches `0`, the quiz closes (unanswered questions receive `0` points) |
 
-### Member 2 — Nafissatou Dioud (examination)
+### Member 2 — Nafissatou Diouf (examination)
 
 Source: `docs/member2-oop-project.md` (Git history) / `Member_2-OOPwork.md`
 
