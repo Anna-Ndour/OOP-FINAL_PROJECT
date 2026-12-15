@@ -17,6 +17,7 @@ export class StudentQuizService {
   getAttemptsByStudent(studentId: string): quizAttempt[] {
     return this.attempts.findAll().filter((a) => a.getStudentId() === studentId);
   }
+  //10-19 in sequence diagram
   startAttempt(attemptId: string, quizId: string, studentId: string, now: Date): quizAttempt | undefined {
     const quiz = this.quizzes.findById(quizId);
     //R1: The submission of quizzes before the deadline is mandatory
@@ -67,18 +68,19 @@ export class StudentQuizService {
     now: Date
   ): string[] {
     const zeroedStudentIDs: string[] = [];
-    if (now < quiz.getDeadline()) return zeroedStudentIDs;
+    if (now < quiz.getDeadline()) 
+      return zeroedStudentIDs;
     for (const studentID of studentIDs) {
       const submitted = attempts.some(
-        (a) => a.getStudentId() === studentID && a.isSubmitted()
-      );
+      (a) => a.getStudentId() === studentID &&
+             a.getQuizId() === quiz.getId() &&
+             a.isSubmitted() );
       if (!submitted) {
         const zero = new quizAttempt(
           `zero-${quiz.getId()}-${studentID}`,
           quiz.getId(),
           studentID
         );
-        zero.submit(quiz.getDeadline(), quiz.getDeadline()); //R1: submitted at deadline
         this.attempts.save(zero.getId(), zero);
         zeroedStudentIDs.push(studentID);
       }

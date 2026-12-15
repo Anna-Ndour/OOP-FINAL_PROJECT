@@ -1,13 +1,7 @@
 import type { Repository } from './Repository';
 import { getPool, type Row } from './mysql';
 
-/**
- * Configuration of a MySQL-backed repository.
- *
- * The generic path (table + toRow + fromRow) is enough for simple entities.
- * Aggregates such as Quiz and quizAttempt use the loadAll / persist hooks so
- * that the object graph can be rebuilt from several normalized tables.
- */
+
 export interface RepositoryConfig<T> {
   table?: string;
   idColumn?: string;
@@ -18,13 +12,6 @@ export interface RepositoryConfig<T> {
   remove?: (id: string) => Promise<void>;
 }
 
-/**
- * Same public interface as the original in-memory class: save / findById /
- * findAll. With no configuration it behaves exactly like the original Map.
- * With a configuration, load() hydrates from MySQL and flush() writes the
- * pending changes back. The name and the interface come from the group's
- * class diagram and are deliberately preserved.
- */
 export class MySQLRepository<T> implements Repository<T> {
   private records: Map<string, T>;
   private pending: Map<string, T>;

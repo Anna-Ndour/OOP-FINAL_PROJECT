@@ -30,7 +30,7 @@ export class quizAttempt {
   }
   //R1: The submission of quizzes before the deadline is mandatory
   submit(now: Date, deadline: Date): boolean {
-    if (this.submitted || now > deadline) return false;
+    if (this.submitted || now >= deadline) return false;
     this.submitted = true;
     this.submittedAt = now;
     return true;

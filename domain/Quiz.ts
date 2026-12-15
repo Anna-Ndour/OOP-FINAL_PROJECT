@@ -4,8 +4,6 @@ export class Quiz {
   private id: string;
   private teacherId: string;
   private title: string;
-  // Added (optional, appended after the original parameters): the product brief
-  // requires a description and instructions on every quiz. Existing calls keep working.
   private description: string;
   private instructions: string;
   private passingScore: number;
