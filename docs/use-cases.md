@@ -30,7 +30,7 @@ Use-case diagram images are kept as-is from the repository:
 | **Extensions** | **2a.** Empty title / negative score / id already used → refusal message. **3a.** Invalid question (empty prompt, points ≤ 0, MCQ with &lt; 2 options or ≠ 1 correct) → refusal. **4a.** No question or passing score out of range → publication refused. |
 | **Postconditions** | Published quiz is available to students. |
 
-## Member 2 — Examination (Nafissatou Dioud)
+## Member 2 — Examination (Nafissatou Diouf)
 
 ![Examination use-case diagram](quiz-assessment.png)
 
