@@ -24,7 +24,7 @@ export class GradingService {
   getSubmittedAttempts(): quizAttempt[] {
     return this.attempts.findAll().filter((a) => a.isSubmitted());
   }
-  // undefined tant que la tentative n'est pas soumise et entièrement notée.
+  // undefined until the attempt is submitted and fully graded.
   getFinalScore(attemptId: string): number | undefined {
     const attempt = this.attempts.findById(attemptId);
     if (!attempt || !attempt.isSubmitted()) return undefined;

@@ -65,13 +65,13 @@ export class authService {
   constructor() { this.users = new Map<string, User>(); }
   authenticate(email: string): User | undefined { return this.users.get(email); }
   registerStudent(id: string, name: string, email: string, matricule: string): Student {
-    if (this.users.has(email)) throw new Error("Cet email est déjà inscrit.");
+    if (this.users.has(email)) throw new Error("This email is already registered.");
     const student = new Student(id, name, email, matricule);
     this.users.set(email, student);
     return student;
   }
   registerTeacher(id: string, name: string, email: string, department: string): Teacher {
-    if (this.users.has(email)) throw new Error("Cet email est déjà inscrit.");
+    if (this.users.has(email)) throw new Error("This email is already registered.");
     const teacher = new Teacher(id, name, email, department);
     this.users.set(email, teacher);
     return teacher;
@@ -134,7 +134,7 @@ export abstract class Question {
   getFormat(): string { return this.format; }
   validate(): boolean { return this.prompt.trim() !== "" && this.points > 0; }
   abstract isAutoGraded(): boolean;
-  // Chaque sous-classe corrige à sa façon : pas besoin de instanceof.
+  // Each subclass answers in its own way: no instanceof needed.
   abstract grade(response: studentResponse): number | undefined;
 }
 ```
@@ -200,7 +200,7 @@ export class writtenQuestion extends Question implements Gradable<writtenRespons
   getRubric(): string { return this.rubric; }
   validate(): boolean { return super.validate() && this.rubric.trim() !== ""; }
   isAutoGraded(): boolean { return false; }
-  // Pas de note automatique : le professeur corrige.
+  // No automatic mark: the teacher corrects.
   grade(_response: writtenResponse): number | undefined { return undefined; }
 }
 ```
@@ -494,7 +494,7 @@ export class GradingService {
   getSubmittedAttempts(): quizAttempt[] {
     return this.attempts.findAll().filter((a) => a.isSubmitted());
   }
-  // undefined tant que la tentative n'est pas soumise et entièrement notée.
+  // undefined until the attempt is submitted and fully graded.
   getFinalScore(attemptId: string): number | undefined {
     const attempt = this.attempts.findById(attemptId);
     if (!attempt || !attempt.isSubmitted()) return undefined;

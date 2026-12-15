@@ -3,6 +3,7 @@
 ```mermaid
 classDiagram
     direction TB
+
     class User {
         <<abstract>>
         #id: string
@@ -13,38 +14,45 @@ classDiagram
         +getEmail() string
         +getRole()* string
     }
+
     class Teacher {
         -department: string
         +getDepartment() string
         +getRole() string
     }
+
     class Student {
         -matricule: string
         +getMatricule() string
         +getRole() string
     }
+
     class authService {
         -users: Map~string, User~
         +authenticate(email: string) User | undefined
         +registerStudent(id: string, name: string, email: string, matricule: string) Student
         +registerTeacher(id: string, name: string, email: string, department: string) Teacher
     }
+
     class Repository~T~ {
         <<interface>>
         +save(id: string, entity: T) void
         +findById(id: string) T | undefined
         +findAll() T[]
     }
+
     class MySQLRepository~T~ {
         -records: Map~string, T~
         +save(id: string, entity: T) void
         +findById(id: string) T | undefined
         +findAll() T[]
     }
+
     class Gradable~T~ {
         <<interface>>
         +grade(response: T) number | undefined
     }
+
     class Question {
         <<abstract>>
         #id: string
@@ -59,6 +67,7 @@ classDiagram
         +isAutoGraded()* boolean
         +grade(response: studentResponse)* number | undefined
     }
+
     class answerOption {
         -id: string
         -label: string
@@ -67,6 +76,7 @@ classDiagram
         +getLabel() string
         +isCorrectOption() boolean
     }
+
     class MCQQuestion {
         -options: answerOption[]
         +getOptions() answerOption[]
@@ -74,6 +84,7 @@ classDiagram
         +isAutoGraded() boolean
         +grade(response: MCQResponse) number | undefined
     }
+
     class writtenQuestion {
         -rubric: string
         +getRubric() string
@@ -81,6 +92,7 @@ classDiagram
         +isAutoGraded() boolean
         +grade(response: writtenResponse) number | undefined
     }
+
     class studentResponse {
         <<abstract>>
         #questionId: string
@@ -90,14 +102,17 @@ classDiagram
         +isGraded() boolean
         +setAwardedPoints(points: number, maxPoints: number) boolean
     }
+
     class MCQResponse {
         -selectedOptionId: string
         +getSelectedOptionId() string
     }
+
     class writtenResponse {
         -answerText: string
         +getAnswerText() string
     }
+
     class Quiz {
         -id: string
         -teacherId: string
@@ -120,8 +135,8 @@ classDiagram
         +removeQuestion(questionId: string) boolean
         +publish() boolean
         +isAvailable(now: Date) boolean
-        +update(title: string, passingScore: number, deadline: Date) boolean
     }
+
     class quizAttempt {
         -id: string
         -quizId: string
@@ -139,58 +154,75 @@ classDiagram
         +submit(now: Date, deadline: Date) boolean
         +computeScore() number
     }
+
     class QuizService {
         -quizzes: Repository~Quiz~
-        +createQuiz(...) Quiz | undefined
+        +createQuiz(id: string, teacherId: string, title: string, passingScore: number, deadline: Date, timeLimitMinutes?: number) Quiz | undefined
         +addQuestionToQuiz(quizId: string, question: Question) boolean
         +removeQuestionFromQuiz(quizId: string, questionId: string) boolean
         +publishQuiz(quizId: string) boolean
-        +editQuiz(quizId: string, title: string, passingScore: number, deadline: Date) boolean
     }
+
     class StudentQuizService {
         -quizzes: Repository~Quiz~
         -attempts: Repository~quizAttempt~
         +getAvailableQuizzes(now: Date) Quiz[]
-        +startAttempt(...) quizAttempt | undefined
+        +startAttempt(attemptId: string, quizId: string, studentId: string, now: Date) quizAttempt | undefined
         +recordAnswer(attemptId: string, response: studentResponse) boolean
         +submitAttempt(attemptId: string, now: Date) boolean
     }
+
     class GradingService {
         -quizzes: Repository~Quiz~
         -attempts: Repository~quizAttempt~
-        +gradeWrittenResponse(...) boolean
+        +gradeWrittenResponse(attemptId: string, questionId: string, teacherId: string, points: number) boolean
         +getSubmittedAttempts() quizAttempt[]
         +getFinalScore(attemptId: string) number | undefined
     }
 
+    %% GENERALIZATION
     User <|-- Teacher
     User <|-- Student
     Question <|-- MCQQuestion
     Question <|-- writtenQuestion
     studentResponse <|-- MCQResponse
     studentResponse <|-- writtenResponse
+
+    %% REALIZATION
     Gradable <|.. MCQQuestion
     Gradable <|.. writtenQuestion
     Repository <|.. MySQLRepository
+
+    %% COMPOSITION
     Quiz "1" *-- "0..*" Question : questions
     MCQQuestion "1" *-- "2..*" answerOption : options
     quizAttempt "1" *-- "0..*" studentResponse : responses
-    quizAttempt "0..*" --> "1" Quiz : quizId
-    quizAttempt "0..*" --> "1" Student : studentId
-    QuizService --> Repository : quizzes
-    StudentQuizService --> Repository : quizzes, attempts
-    GradingService --> Repository : quizzes, attempts
-    authService --> User : manages
+
+    %% ASSOCIATION
+    quizAttempt "0..*" -- "1" Quiz : quizId
+    quizAttempt "0..*" -- "1" Student : studentId
+    QuizService -- Repository : quizzes
+    StudentQuizService -- Repository : quizzes and attempts
+    GradingService -- Repository : quizzes and attempts
+    authService -- User : manages
 ```
 
-## Pourquoi ces relations
+## Why these relationships?
 
-- Teacher et Student sont des User : héritage.
-- MCQQuestion et writtenQuestion sont des Question ; MCQResponse et writtenResponse sont des studentResponse : héritage.
-- MCQQuestion et writtenQuestion réalisent Gradable ; MySQLRepository réalise Repository.
-- Un Quiz contient ses questions (0 à la création) : composition.
-- Un MCQQuestion contient au moins 2 options pour être valide : composition.
-- Une tentative contient ses réponses : composition.
-- Une tentative concerne un seul Quiz et un seul Student : association par identifiant.
-- Les services utilisent Repository pour retrouver et sauvegarder les objets.
-- authService gère les utilisateurs.
+1. Generalization (Inheritance)
+- Teacher and Student inherit from User.
+- MCQQuestion and writtenQuestion inherit from Question.
+- MCQResponse and writtenResponse inherit from studentResponse.
+2. Realization (Interface Implementation)
+- MCQQuestion and writtenQuestion implement the Gradable interface.
+- MySQLRepository implements the Repository interface.
+3. Composition
+- A Quiz contains its Questions. Questions are part of the Quiz.
+- An MCQQuestion contains its answerOptions.
+- A quizAttempt contains its studentResponses.
+4. Association
+- A quizAttempt is associated with one Quiz and one Student.
+- QuizService uses Repository to manage quizzes.
+- StudentQuizService uses Repository to manage quizzes and attempts.
+- GradingService uses Repository to manage quizzes and attempts.
+- authService manages User objects.
