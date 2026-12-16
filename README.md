@@ -132,11 +132,11 @@ Source: `docs/INTEGRATION_NOTES.md`, “Rules owned by this module”
 
 | # | Rule | Where enforced |
 |---|---|---|
-| G1 | A response is never graded twice | `src/domain/studentResponse.ts` (`isGraded` check in `GradingService`) |
-| G2 | A mark is between 0 and the question's maximum | `src/domain/studentResponse.ts` (`setAwardedPoints`) |
-| G3 | Only the quiz's teacher may grade the attempt | `src/services/GradingService.ts` (`gradeWrittenResponse`) |
-| G4 | An objective answer with no predefined answer is refused | `src/domain/MCQQuestion.ts` (`validate`) |
-| G5 | Attempt, quiz and question must exist before grading | `src/services/GradingService.ts` |
+| G1 | A response is never graded twice | 
+| G2 | A mark is between 0 and the question's maximum | 
+| G3 | Only the quiz's teacher may grade the attempt |
+| G4 | An objective answer with no predefined answer is refused | 
+| G5 | Attempt, quiz and question must exist before grading | 
 
 Rules are enforced in the domain classes and services, not in the UI. The frontend only sends actions and displays the result or a clear refusal message. The API re-checks everything server-side, so a crafted request cannot bypass a rule.
 
