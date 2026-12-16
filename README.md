@@ -64,15 +64,6 @@ FLUSH PRIVILEGES;
 ```
 
 `.env` is ignored by Git. Database credentials are never sent to the browser.
-
-**On this machine:** MySQL 8.4.9 was installed with winget but no Windows service was created. Its data directory is `C:\Users\assie\mysql-data` and the `quizly` user was already created. If MySQL is not running after a reboot, start it in a terminal:
-
-```powershell
-& 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe' --datadir='C:\Users\assie\mysql-data' --port=3306 --bind-address=127.0.0.1
-```
-
-Keep that terminal open while using the app. On another computer, install MySQL normally and follow the `.env` instructions above.
-
 ---
 
 ## 2. What works
@@ -149,8 +140,6 @@ Source: `docs/INTEGRATION_NOTES.md`, “Rules owned by this module”
 
 Rules are enforced in the domain classes and services, not in the UI. The frontend only sends actions and displays the result or a clear refusal message. The API re-checks everything server-side, so a crafted request cannot bypass a rule.
 
-> The R1–R5 table in `Final_Project_Example.md` belongs to the professor's **library lending example**, not to this project; it is not applied here.
-
 ---
 
 ## 4. Architecture
@@ -165,20 +154,10 @@ schema.sql         MySQL schema with foreign keys and unique constraints
 scripts/           db-setup, seed, end-to-end API test
 ```
 
-Flow of one action: `UI → HTTP API → service → domain rule → Repository → MySQL → response → UI`.
 
 ### OOP preservation
 
 The 19 original classes keep their exact names, capitalization, attributes, constructors, methods and relationships: `User`, `Teacher`, `Student`, `authService`, `Repository<T>`, `MySQLRepository<T>`, `Gradable<T>`, `Question`, `answerOption`, `MCQQuestion`, `writtenQuestion`, `studentResponse`, `MCQResponse`, `writtenResponse`, `Quiz`, `quizAttempt`, `QuizService`, `StudentQuizService`, `GradingService`.
-
-Authorized, documented changes:
-
-1. **`MySQLRepository<T>`** — the original class used an in-memory `Map`. It keeps the class name, `Repository<T>`, and the public methods `save/findById/findAll` (with no configuration it still behaves exactly like the original `Map`). It gains optional `load()`/`flush()` and configuration hooks so the same objects are persisted in MySQL. Justification: the requirement is real persistence across restarts.
-2. **Union with `code_sequence.md`** — that file already contained `Quiz.update()`, `QuizService.editQuiz()`, `StudentQuizService.getAttemptsByStudent()` and `save()` calls after mutations; they were integrated, with nothing removed or renamed. Justification: editing quizzes, viewing attempts and persistence need them.
-3. **Optional appended parameters** `description`/`instructions` on `Quiz` and `QuizService.createQuiz/editQuiz`, and an optional `teacherId` on mutating service methods for ownership checks. Existing calls remain valid. Justification: the product brief requires descriptions/instructions and ownership enforcement.
-4. **`timeLimitMinutes` and `timeLimitMinutes` in DTOs** — added to expose the existing domain field to the UI.
-
-Original academic documents and diagrams were **not edited**.
 
 ---
 
