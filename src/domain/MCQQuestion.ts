@@ -1,51 +1,22 @@
-import { GradeResult, Question } from "./Question";
+import { Question } from "./Question";
+import type { Gradable } from "./Gradable";
+import type { answerOption } from "./answerOption";
+import type { MCQResponse } from "./MCQResponse";
 
-export class MCQQuestion extends Question {
-  private readonly choices: string[];
-  private readonly correctChoiceIndex: number;
-
-  constructor(
-    id: string,
-    prompt: string,
-    points: number,
-    choices: string[],
-    correctChoiceIndex: number
-  ) {
-    super(id, prompt, points);
-    this.choices = [...choices];
-    this.correctChoiceIndex = correctChoiceIndex;
+export class MCQQuestion extends Question implements Gradable<MCQResponse> {
+  private options: answerOption[];
+  constructor(id: string, prompt: string, points: number, options: answerOption[]) {
+    super(id, prompt, points, "MCQ");
+    this.options = [...options];
   }
-
-  getChoices(): string[] {
-    return [...this.choices];
+  getOptions(): answerOption[] { return [...this.options]; }
+  validate(): boolean {
+    const correct = this.options.filter((o) => o.isCorrectOption()).length;
+    return super.validate() && this.options.length >= 2 && correct === 1;
   }
-
-  validate(): string | null {
-    const baseError = this.validateBase();
-    if (baseError !== null) {
-      return baseError;
-    }
-    if (this.choices.length < 2) {
-      return "MCQ must have at least 2 choices";
-    }
-    if (
-      this.correctChoiceIndex < 0 ||
-      this.correctChoiceIndex >= this.choices.length
-    ) {
-      return "MCQ must have exactly 1 valid correct answer";
-    }
-    return null;
-  }
-
-  grade(studentAnswer: string): GradeResult {
-    const selectedIndex = Number(studentAnswer);
-    const isCorrect =
-      studentAnswer.trim().length > 0 &&
-      selectedIndex === this.correctChoiceIndex;
-    return {
-      graded: true,
-      pointsEarned: isCorrect ? this.points : 0,
-      status: "graded",
-    };
+  isAutoGraded(): boolean { return true; }
+  grade(response: MCQResponse): number | undefined {
+    const chosen = this.options.find((o) => o.getId() === response.getSelectedOptionId());
+    return chosen?.isCorrectOption() ? this.points : 0;
   }
 }

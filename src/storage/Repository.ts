@@ -1,5 +1,5 @@
-export interface Repository<T extends { getId(): string }> {
-  save(item: T): void;
+export interface Repository<T> {
+  save(id: string, entity: T): void;
   findById(id: string): T | undefined;
   findAll(): T[];
 }

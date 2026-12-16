@@ -1,43 +1,22 @@
-export interface GradeResult {
-  readonly graded: boolean;
-  readonly pointsEarned: number;
-  readonly status: "graded" | "awaiting_grade";
-}
+import type { studentResponse } from "./studentResponse";
 
 export abstract class Question {
-  protected readonly id: string;
-  protected readonly prompt: string;
-  protected readonly points: number;
-
-  constructor(id: string, prompt: string, points: number) {
+  protected id: string;
+  protected prompt: string;
+  protected points: number;
+  protected format: string;
+  constructor(id: string, prompt: string, points: number, format: string) {
     this.id = id;
     this.prompt = prompt;
     this.points = points;
+    this.format = format;
   }
-
-  getId(): string {
-    return this.id;
-  }
-
-  getPrompt(): string {
-    return this.prompt;
-  }
-
-  getPoints(): number {
-    return this.points;
-  }
-
-  protected validateBase(): string | null {
-    if (this.prompt.trim().length === 0) {
-      return "Question prompt cannot be empty";
-    }
-    if (this.points <= 0) {
-      return "Question points must be greater than 0";
-    }
-    return null;
-  }
-
-  abstract validate(): string | null;
-
-  abstract grade(studentAnswer: string): GradeResult;
+  getId(): string { return this.id; }
+  getPrompt(): string { return this.prompt; }
+  getPoints(): number { return this.points; }
+  getFormat(): string { return this.format; }
+  validate(): boolean { return this.prompt.trim() !== "" && this.points > 0; }
+  abstract isAutoGraded(): boolean;
+  // Chaque sous-classe corrige à sa façon : pas besoin de instanceof.
+  abstract grade(response: studentResponse): number | undefined;
 }

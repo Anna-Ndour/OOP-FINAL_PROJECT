@@ -1,24 +1,38 @@
+import { answerOption } from "../domain/answerOption";
+import { MCQQuestion } from "../domain/MCQQuestion";
+import { Question } from "../domain/Question";
 import { Quiz } from "../domain/Quiz";
-import { QuestionInput, QuizService } from "../services/QuizService";
+import { writtenQuestion } from "../domain/writtenQuestion";
+import { QuizService } from "../services/QuizService";
+import { Repository } from "../storage/Repository";
 
 export class ManageQuizScreen {
   private readonly quizService: QuizService;
+  private readonly quizzes: Repository<Quiz>;
+  private readonly teacherId: string;
+  private nextQuestionId = 100;
 
-  constructor(quizService: QuizService) {
+  constructor(
+    quizService: QuizService,
+    quizzes: Repository<Quiz>,
+    teacherId: string
+  ) {
     this.quizService = quizService;
+    this.quizzes = quizzes;
+    this.teacherId = teacherId;
   }
 
   render(container: HTMLElement): void {
-    const quizzes = this.quizService.getAllQuizzes();
-    if (quizzes.length === 0) {
+    const allQuizzes = this.quizzes.findAll();
+    if (allQuizzes.length === 0) {
       container.innerHTML = `<section class="manage-quiz-screen"><h2>Manage Quizzes</h2><p>No quizzes created yet.</p></section>`;
       return;
     }
 
-    let selectedQuizId = quizzes[0].getId();
+    let selectedQuizId = allQuizzes[0].getId();
 
     const renderSelected = (message = ""): void => {
-      const currentQuizzes = this.quizService.getAllQuizzes();
+      const currentQuizzes = this.quizzes.findAll();
       const quiz =
         currentQuizzes.find((q) => q.getId() === selectedQuizId) ??
         currentQuizzes[0];
@@ -29,7 +43,7 @@ export class ManageQuizScreen {
           (q) =>
             `<option value="${q.getId()}" ${
               q.getId() === selectedQuizId ? "selected" : ""
-            }>${q.getTitle()} (${q.getTotalPoints()} pts)</option>`
+            }>${q.getTitle()} (${q.isPublished() ? "Published" : "Draft"})</option>`
         )
         .join("");
 
@@ -38,11 +52,13 @@ export class ManageQuizScreen {
         .map(
           (qn) => `
           <li>
-            ${qn.getPrompt()} (${qn.getPoints()} pts)
+            [${qn.getFormat()}] ${qn.getPrompt()} (${qn.getPoints()} pts)
             <button type="button" class="remove-q-btn" data-qid="${qn.getId()}">Remove</button>
           </li>`
         )
         .join("");
+
+      const deadlineIso = quiz.getDeadline().toISOString().slice(0, 16);
 
       container.innerHTML = `
         <section class="manage-quiz-screen">
@@ -54,9 +70,10 @@ export class ManageQuizScreen {
           <fieldset>
             <legend>Edit Quiz</legend>
             <input id="edit-title" type="text" value="${quiz.getTitle()}" placeholder="Title" />
-            <input id="edit-time" type="number" value="${quiz.getTimeLimit()}" min="0" placeholder="Time limit" />
             <input id="edit-passing" type="number" value="${quiz.getPassingScore()}" min="0" placeholder="Passing score" />
+            <input id="edit-deadline" type="datetime-local" value="${deadlineIso}" />
             <button id="save-edit-btn" type="button">Save Changes</button>
+            <button id="publish-btn" type="button">Publish Quiz</button>
           </fieldset>
 
           <fieldset>
@@ -68,15 +85,13 @@ export class ManageQuizScreen {
             <legend>Add Question to Quiz</legend>
             <select id="mq-type">
               <option value="mcq">MCQ</option>
-              <option value="true_false">True / False</option>
-              <option value="short_answer">Short Answer</option>
               <option value="written">Written</option>
             </select>
             <input id="mq-prompt" type="text" placeholder="Question prompt" />
             <input id="mq-points" type="number" value="1" min="1" placeholder="Points" />
             <div id="mq-extra">
-              <input id="mq-choices" type="text" placeholder="Choices (comma-separated)" />
-              <input id="mq-correct-index" type="number" value="0" min="0" placeholder="Correct choice index" />
+              <input id="mq-choices" type="text" placeholder="Options (comma-separated)" />
+              <input id="mq-correct-index" type="number" value="0" min="0" placeholder="Correct option index" />
             </div>
             <button id="mq-add-btn" type="button">Add Question</button>
           </fieldset>
@@ -108,51 +123,52 @@ export class ManageQuizScreen {
     const saveBtn = container.querySelector("#save-edit-btn") as HTMLButtonElement;
     saveBtn.addEventListener("click", () => {
       const title = (container.querySelector("#edit-title") as HTMLInputElement).value;
-      const timeLimit = Number((container.querySelector("#edit-time") as HTMLInputElement).value);
       const passingScore = Number(
         (container.querySelector("#edit-passing") as HTMLInputElement).value
       );
-      const result = this.quizService.editQuiz(
+      const rawDeadline = (container.querySelector("#edit-deadline") as HTMLInputElement).value;
+      const deadline = rawDeadline.length > 0 ? new Date(rawDeadline) : quiz.getDeadline();
+
+      const ok = this.quizService.editQuiz(
         quiz.getId(),
         title,
-        timeLimit,
-        passingScore
+        passingScore,
+        deadline,
+        undefined,
+        undefined,
+        this.teacherId
       );
-      rerender(result.ok ? "Quiz updated successfully" : result.reason);
+      rerender(ok ? "Quiz updated" : "Edit refused (published quiz, invalid input, or wrong owner)");
     });
 
-    const removeButtons = container.querySelectorAll(".remove-q-btn");
-    removeButtons.forEach((btn) => {
+    const publishBtn = container.querySelector("#publish-btn") as HTMLButtonElement;
+    publishBtn.addEventListener("click", () => {
+      const ok = this.quizService.publishQuiz(quiz.getId(), this.teacherId);
+      rerender(ok ? "Quiz published" : "Publication refused");
+    });
+
+    container.querySelectorAll(".remove-q-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const questionId = (btn as HTMLElement).dataset.qid ?? "";
-        const result = this.quizService.removeQuestionFromQuiz(
+        const ok = this.quizService.removeQuestionFromQuiz(
           quiz.getId(),
-          questionId
+          questionId,
+          this.teacherId
         );
-        rerender(result.ok ? "Question removed" : result.reason);
+        rerender(ok ? "Question removed" : "Remove refused (published quiz or not found)");
       });
     });
 
     const typeSelect = container.querySelector("#mq-type") as HTMLSelectElement;
     const extraDiv = container.querySelector("#mq-extra") as HTMLDivElement;
     typeSelect.addEventListener("change", () => {
-      const t = typeSelect.value;
-      if (t === "mcq") {
+      if (typeSelect.value === "mcq") {
         extraDiv.innerHTML = `
-          <input id="mq-choices" type="text" placeholder="Choices (comma-separated)" />
-          <input id="mq-correct-index" type="number" value="0" min="0" placeholder="Correct choice index" />
+          <input id="mq-choices" type="text" placeholder="Options (comma-separated)" />
+          <input id="mq-correct-index" type="number" value="0" min="0" placeholder="Correct option index" />
         `;
-      } else if (t === "true_false") {
-        extraDiv.innerHTML = `
-          <select id="mq-tf-answer">
-            <option value="true">True</option>
-            <option value="false">False</option>
-          </select>
-        `;
-      } else if (t === "short_answer") {
-        extraDiv.innerHTML = `<input id="mq-expected" type="text" placeholder="Expected correct answer" />`;
       } else {
-        extraDiv.innerHTML = `<span>Manual teacher grading</span>`;
+        extraDiv.innerHTML = `<input id="mq-rubric" type="text" placeholder="Grading rubric" />`;
       }
     });
 
@@ -160,37 +176,27 @@ export class ManageQuizScreen {
     addBtn.addEventListener("click", () => {
       const prompt = (container.querySelector("#mq-prompt") as HTMLInputElement).value;
       const points = Number((container.querySelector("#mq-points") as HTMLInputElement).value);
-      const input = this.buildQuestionInput(container, typeSelect.value, prompt, points);
-      const result = this.quizService.addQuestionToQuiz(quiz.getId(), input);
-      rerender(result.ok ? "Question added to quiz" : result.reason);
-    });
-  }
+      const qId = `Q-${this.nextQuestionId++}`;
 
-  private buildQuestionInput(
-    container: HTMLElement,
-    type: string,
-    prompt: string,
-    points: number
-  ): QuestionInput {
-    if (type === "mcq") {
-      const rawChoices = (container.querySelector("#mq-choices") as HTMLInputElement).value;
-      const choices = rawChoices
-        .split(",")
-        .map((c) => c.trim())
-        .filter((c) => c.length > 0);
-      const correctChoiceIndex = Number(
-        (container.querySelector("#mq-correct-index") as HTMLInputElement).value
-      );
-      return { type: "mcq", prompt, points, choices, correctChoiceIndex };
-    }
-    if (type === "true_false") {
-      const val = (container.querySelector("#mq-tf-answer") as HTMLSelectElement).value;
-      return { type: "true_false", prompt, points, correctAnswer: val === "true" };
-    }
-    if (type === "short_answer") {
-      const expectedAnswer = (container.querySelector("#mq-expected") as HTMLInputElement).value;
-      return { type: "short_answer", prompt, points, expectedAnswer };
-    }
-    return { type: "written", prompt, points };
+      let question: Question;
+      if (typeSelect.value === "mcq") {
+        const rawChoices = (container.querySelector("#mq-choices") as HTMLInputElement).value;
+        const correctIdx = Number(
+          (container.querySelector("#mq-correct-index") as HTMLInputElement).value
+        );
+        const options = rawChoices
+          .split(",")
+          .map((c) => c.trim())
+          .filter((c) => c.length > 0)
+          .map((label, idx) => new answerOption(`${qId}-O${idx + 1}`, label, idx === correctIdx));
+        question = new MCQQuestion(qId, prompt, points, options);
+      } else {
+        const rubric = (container.querySelector("#mq-rubric") as HTMLInputElement).value;
+        question = new writtenQuestion(qId, prompt, points, rubric);
+      }
+
+      const ok = this.quizService.addQuestionToQuiz(quiz.getId(), question, this.teacherId);
+      rerender(ok ? "Question added" : "Question refused");
+    });
   }
 }
