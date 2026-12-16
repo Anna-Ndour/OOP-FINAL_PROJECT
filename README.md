@@ -130,7 +130,7 @@ Source: `docs/member2-oop-project.md` (Git history) / `Member_2-OOPwork.md`
 
 Source: `docs/INTEGRATION_NOTES.md`, “Rules owned by this module”
 
-| # | Rule | Where enforced |
+| # | Rule | 
 |---|---|---|
 | G1 | A response is never graded twice | 
 | G2 | A mark is between 0 and the question's maximum | 
