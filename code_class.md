@@ -1,4 +1,4 @@
-# Le code (19 classes et interfaces)
+# Class Diagram code 
 
 Un fichier par classe, dans `src/`.
 
