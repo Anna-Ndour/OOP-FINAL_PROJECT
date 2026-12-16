@@ -130,13 +130,14 @@ Source: `docs/member2-oop-project.md` (Git history) / `Member_2-OOPwork.md`
 
 Source: `docs/INTEGRATION_NOTES.md`, “Rules owned by this module”
 
-| # | Rule | 
-|---|---|---|
+ # | Rule | 
+|---|---|
 | G1 | A response is never graded twice | 
 | G2 | A mark is between 0 and the question's maximum | 
 | G3 | Only the quiz's teacher may grade the attempt |
 | G4 | An objective answer with no predefined answer is refused | 
 | G5 | Attempt, quiz and question must exist before grading | 
+
 
 Rules are enforced in the domain classes and services, not in the UI. The frontend only sends actions and displays the result or a clear refusal message. The API re-checks everything server-side, so a crafted request cannot bypass a rule.
 
