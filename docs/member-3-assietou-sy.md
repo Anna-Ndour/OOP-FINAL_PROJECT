@@ -8,7 +8,7 @@ List submitted attempts, grade written answers (ownership and range checks), com
 
 ![Grading and results](assets/uc-grading-results.png)
 
-(Image kept as-is from the repository.)
+
 
 ## Use-case description — Grade quiz attempt
 
